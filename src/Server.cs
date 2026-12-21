@@ -21,6 +21,7 @@ internal sealed class SyncServer
     private byte[] html;
     private DateTime lastPing = DateTime.Now;
     private bool firstPingSeen;
+    private DateTime byeAt = DateTime.MinValue;
     private bool running = true;
     private Process window;
     private DateTime windowStart;
@@ -58,7 +59,8 @@ internal sealed class SyncServer
                     if (!handedOff) { running = false; break; }
                 }
                 double idle = DateTime.Now.Subtract(lastPing).TotalSeconds;
-                if ((firstPingSeen && idle > 600) || (!firstPingSeen && idle > 120)) { running = false; break; }
+                bool closed = byeAt > DateTime.MinValue && lastPing <= byeAt && DateTime.Now.Subtract(byeAt).TotalSeconds > 5;
+                if (closed || (firstPingSeen && idle > 600) || (!firstPingSeen && idle > 120)) { running = false; break; }
             }
             if (!running) break;
             Handle(task.Result);
@@ -106,36 +108,16 @@ internal sealed class SyncServer
             if (!File.Exists(InstanceFile)) return false;
             string url = File.ReadAllText(InstanceFile).Trim();
             if (url.Length == 0) return false;
-            StartWindow(url);
+            Browser.Open(url);
             return true;
         }
         catch (Exception) { return false; }
     }
 
-    private static Process StartWindow(string url)
-    {
-        string edge = null;
-        foreach (string root in new string[] { Environment.GetEnvironmentVariable("ProgramFiles(x86)"), Environment.GetEnvironmentVariable("ProgramFiles") })
-        {
-            if (string.IsNullOrEmpty(root)) continue;
-            string candidate = Path.Combine(root, @"Microsoft\Edge\Application\msedge.exe");
-            if (File.Exists(candidate)) { edge = candidate; break; }
-        }
-        if (edge == null)
-        {
-            Process.Start(url);
-            return null;
-        }
-        string profileDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"FS25ServerSync\edge");
-        ProcessStartInfo psi = new ProcessStartInfo(edge, "--app=" + url + " --user-data-dir=\"" + profileDir + "\" --window-size=1440,920 --no-first-run");
-        psi.UseShellExecute = false;
-        return Process.Start(psi);
-    }
-
     private void OpenWindow(string url)
     {
         windowStart = DateTime.Now;
-        window = StartWindow(url);
+        window = Browser.Open(url);
     }
 
     private void Handle(HttpListenerContext ctx)
@@ -152,11 +134,12 @@ internal sealed class SyncServer
             string given = req.Headers["X-Token"];
             if (string.IsNullOrEmpty(given)) given = req.QueryString["t"];
             if (given != token) { SendJson(ctx, 403, Obj("error", "forbidden")); return; }
-            lastPing = DateTime.Now;
+            if (path != "/api/bye") lastPing = DateTime.Now;
 
             if (path == "/api/ping")
             {
                 firstPingSeen = true;
+                byeAt = DateTime.MinValue;
                 Dictionary<string, object> r = Obj("ok", true);
                 r["gameRunning"] = AppEnv.GameRunning();
                 r["lang"] = Lang();
@@ -381,6 +364,24 @@ internal sealed class SyncServer
                 restart = true;
                 running = false;
             }
+            else if (path == "/api/bye")
+            {
+                byeAt = DateTime.Now;
+                SendJson(ctx, 200, Obj("ok", true));
+            }
+            else if (path == "/api/browsers") SendJson(ctx, 200, BrowserList());
+            else if (path == "/api/browser")
+            {
+                EnsureIdle();
+                Dictionary<string, object> body = ReadBody(req);
+                string id = AppEnv.GetString(body, "id");
+                if (string.IsNullOrEmpty(id)) id = Browser.Auto;
+                Browser.Choice = id;
+                AppEnv.Log("Browser", "Auswahl: " + id);
+                SendJson(ctx, 200, Obj("ok", true));
+                restart = AppEnv.GetBool(body, "reopen");
+                if (restart) running = false;
+            }
             else if (path == "/api/quit")
             {
                 SendJson(ctx, 200, Obj("ok", true));
@@ -396,6 +397,25 @@ internal sealed class SyncServer
             err["arg"] = ae != null ? ae.Arg : ex.Message;
             try { SendJson(ctx, 500, err); } catch (Exception) { }
         }
+    }
+
+    private static Dictionary<string, object> BrowserList()
+    {
+        List<object> list = new List<object>();
+        foreach (BrowserInfo b in Browser.Installed())
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["Id"] = b.Id;
+            d["Name"] = b.Name;
+            d["AppWindow"] = b.AppWindow;
+            list.Add(d);
+        }
+        BrowserInfo def = Browser.DefaultBrowser();
+        Dictionary<string, object> r = Obj("list", list);
+        r["choice"] = Browser.Choice;
+        r["defaultName"] = def == null ? null : def.Name;
+        r["defaultApp"] = def != null && def.AppWindow;
+        return r;
     }
 
     private static Dictionary<string, object> Obj(string key, object value)
