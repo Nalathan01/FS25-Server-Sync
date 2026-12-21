@@ -50,7 +50,7 @@ internal sealed class SyncServer
             Task<HttpListenerContext> task = listener.GetContextAsync();
             while (!task.Wait(1000))
             {
-                bool busy = job != null && !job.Finished;
+                bool busy = job != null && !job.Finished && !(job.Cancel && (job.Kind == "check" || job.Kind == "verify"));
                 if (busy) continue;
                 if (window != null && window.HasExited)
                 {
@@ -372,7 +372,18 @@ internal sealed class SyncServer
             else if (path == "/api/browsers") SendJson(ctx, 200, BrowserList());
             else if (path == "/api/browser")
             {
-                EnsureIdle();
+                if (job != null && !job.Finished)
+                {
+                    if (job.Kind == "check" || job.Kind == "verify")
+                    {
+                        job.Cancel = true;
+                        for (int w = 0; w < 20 && !job.Finished; w++) System.Threading.Thread.Sleep(50);
+                    }
+                    else
+                    {
+                        throw new AppError("busy", null);
+                    }
+                }
                 Dictionary<string, object> body = ReadBody(req);
                 string id = AppEnv.GetString(body, "id");
                 if (string.IsNullOrEmpty(id)) id = Browser.Auto;
