@@ -45,6 +45,7 @@ internal sealed class Config
     public bool PreviousOverrideKnown;
     public string LastServer;
     public string LaunchArgs;
+    public bool PushEnabled;
     public List<ServerEntry> Servers = new List<ServerEntry>();
     public Dictionary<string, string> LocalHashes = new Dictionary<string, string>();
     public Dictionary<string, string> ServerHashes = new Dictionary<string, string>();
