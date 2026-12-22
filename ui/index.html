@@ -30,6 +30,12 @@
   --s-nodl: #d95926;
   --s-error: #d03b3b;
   --s-ok: #5f625d;
+  --s-upload: #3987e5;
+  --s-replace: #c98500;
+  --s-activate: #199e70;
+  --s-deactivate: #8b7be8;
+  --s-missing: #d03b3b;
+  --s-unused: #6b5a3a;
   --radius: 14px;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -317,6 +323,28 @@ button, input { font: inherit; color: inherit; }
 .ov-item span { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
 .tooltip { position: fixed; pointer-events: none; z-index: 50; background: #0b0c0d; border: 1px solid var(--line); padding: 7px 10px; border-radius: 9px; font-size: 12.5px; opacity: 0; transition: opacity 0.12s; }
 .tooltip.show { opacity: 1; }
+.mode-tabs { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; margin-left: auto; }
+.mode-tab { border: 0; background: transparent; color: var(--muted); padding: 6px 13px; border-radius: 7px; cursor: pointer; font-size: 12.5px; font-weight: 600; transition: all 0.15s; white-space: nowrap; }
+.mode-tab:hover { color: var(--ink); }
+.mode-tab.on { background: var(--accent); color: var(--accent-ink); }
+.mode-tab:disabled { opacity: 0.45; cursor: not-allowed; }
+.eyebrow-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.push-bar { margin-top: 20px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; }
+.push-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; align-items: end; }
+@media (max-width: 980px) { .push-grid { grid-template-columns: 1fr; } }
+.push-field label { display: block; font-size: 11.5px; letter-spacing: 0.7px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
+.push-field select { flex: 1; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 10px; font: inherit; min-width: 0; width: 100%; outline: 0; }
+.push-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.push-opts { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.push-opts label { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.push-opts input { accent-color: var(--accent); width: 15px; height: 15px; }
+.push-meta { font-size: 12px; color: var(--muted); font-family: var(--mono); word-break: break-all; }
+.backup-banner { margin-top: 16px; border-radius: 12px; padding: 14px 16px; border: 1px solid rgba(224,102,102,0.55); background: rgba(208,59,59,0.14); display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between; }
+.backup-banner .bb-body { min-width: 240px; flex: 1; }
+.backup-banner b { display: block; font-size: 14px; color: #ffb3b3; margin-bottom: 2px; }
+.backup-banner span { font-size: 12.5px; color: var(--ink-2); }
+.backup-banner .bb-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.set-warn { color: #ffd27a; }
 </style>
 </head>
 <body>
@@ -383,6 +411,12 @@ button, input { font: inherit; color: inherit; }
   <div class="modal-foot"><button class="btn ghost" data-close data-i18n="cancel"></button><button class="btn primary" id="applyGo" data-i18n="applyGo"></button></div>
 </div>
 
+<div class="modal" id="pushModal" role="dialog" aria-modal="true">
+  <div class="modal-head"><h3 data-i18n="pushModalTitle"></h3><p id="pushSub"></p></div>
+  <div class="modal-body" id="pushBody"></div>
+  <div class="modal-foot"><button class="btn ghost" data-close data-i18n="cancel"></button><button class="btn primary" id="pushGo" data-i18n="pushGo"></button></div>
+</div>
+
 <div class="modal" id="rvModal" role="dialog" aria-modal="true">
   <div class="modal-head"><h3 data-i18n="rvTitle"></h3><p data-i18n="rvSub"></p></div>
   <div class="modal-body"><input class="input rv-search" id="rvQ"><div class="rv-list" id="rvList"></div></div>
@@ -403,6 +437,9 @@ button, input { font: inherit; color: inherit; }
     <div class="set-sec"><h4 data-i18n="language"></h4><select id="langSel"><option value="" data-i18n="langAuto"></option><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option></select></div>
     <div class="set-sec"><h4 data-i18n="browser"></h4><select id="browserSel"></select><div class="hint" data-i18n="browserHint"></div>
       <div class="acts"><button class="btn small primary" id="browserSwitchBtn" data-i18n="browserSwitchBtn" disabled></button></div></div>
+    <div class="set-sec"><h4 data-i18n="pushSetting"></h4>
+      <label class="check-line" style="margin:4px 0 6px"><input type="checkbox" id="pushEnabledChk"><span data-i18n="pushSettingToggle"></span></label>
+      <div class="hint set-warn" data-i18n="pushSettingHint"></div></div>
     <div class="set-sec"><h4 data-i18n="space"></h4><div id="spaceList"></div><div class="hint" data-i18n="spaceHint"></div></div>
     <div class="set-sec"><h4 data-i18n="dataDir"></h4><div class="v" id="dataPath"></div><div class="hint" data-i18n="dataDirHint"></div>
       <div class="acts"><button class="btn small ghost" id="dataOpen" data-i18n="open"></button></div></div>
@@ -511,7 +548,72 @@ const I18N = {
     rvTitle: "Mods neu vom Server prüfen", rvSub: "Hake die Mods an, die im Spiel in den Server-Details ein rotes Warndreieck haben. Nur diese werden beim nächsten Abgleich neu vom Server geladen und verglichen.", rvSelected: "Ausgewählte neu prüfen", rvSelectedN: "{n} ausgewählte neu prüfen", rvAll: "Alle neu prüfen", rvSearch: "Mod suchen", rvAllConfirm: "Wirklich alle Mods neu vom Server laden? Das dauert je nach Mod-Menge lange.",
     step1: "Prüfen", step2: "Abgleichen", step3: "Aktivieren", step4: "Beitreten", doCheck: "Server prüfen", doRecheck: "Erneut prüfen", doApply: "Jetzt abgleichen", doActivate: "Ordner aktivieren", doLaunch: "Spiel starten", h1: "Liest die Mod-Liste des Servers und vergleicht sie mit deiner Bibliothek. Dabei wird noch nichts verändert.", h1Blocked: "Behebe zuerst das Problem oben, danach erneut prüfen.", h2: "Lädt fehlende und abweichende Mods und baut den Ordner so auf, dass er exakt dem Server entspricht.", h3: "Stellt das Spiel auf diesen Ordner um, damit es genau die Server-Mods lädt.", h3Game: "Bitte zuerst das Spiel beenden, sonst überschreibt es die Einstellung.", h4: "Alles bereit. Starte das Spiel und tritt dem Server bei.", h4Game: "Das Spiel läuft bereits. Falls es vor dem Aktivieren gestartet wurde, einmal neu starten.", reverify: "Probleme beim Beitreten? Alle Mods neu vom Server prüfen", editServer: "Server bearbeiten", e_launchFailed: "Das Spiel konnte nicht gestartet werden: {a} Bitte starte es einfach wie gewohnt selbst, der Ordner ist bereits aktiviert.",
     gCheck: "Vorhanden, wird mit dem Server verglichen", gCheckDesc: "Gleiche Version und Größe wie auf dem Server. Ob die Datei exakt gleich ist, zeigt erst der Spiel-Hash. Dafür wird die Server-Datei beim Abgleichen einmal geladen: Ist sie identisch, bleibt deine Datei eingebunden, sonst kommt die Server-Datei in den Zielordner.", sCheck: "Vom Server laden und vergleichen", 
-    mapPill: "Karte: {m}", mapNone: "Keine Mod-Karte (Grundspiel-Karte)", tMap: "Karte", alertNoMapFolder: "Für die Server-Karte {m} gibt es keinen Kartenordner", alertNoMapFolderText: "In {r} liegt kein Ordner mit dieser Karte. Der Zielordner wird eigenständig angelegt und enthält dann genau diese eine Karte.", alertMapFolder: "Kartenordner für {m} vorhanden: {f}", alertMapFolderText: "Der Zielordner bleibt trotzdem getrennt, damit er exakt dem Server entspricht.", alertTwoMaps: "Zwei Karten im Zielordner", alertTwoMapsText: "Der Zielordner enthält bereits {x}, der Server nutzt {m}. Ein Mods-Ordner darf nur eine Karte enthalten. Bitte einen anderen Zielordner wählen.", alertMapSwitch: "Der Server hat die Karte gewechselt", alertMapSwitchText: "{x} liegt noch im Zielordner und wird beim Abgleichen herausgenommen.", alertServerTwoMaps: "Auf dem Server sind mehrere Karten aktiv", alertServerTwoMapsText: "Ein Mods-Ordner darf nur eine Karte enthalten. Abgleichen ist gesperrt.", e_twoMaps: "Zwei Karten: Der Zielordner enthält bereits {a}. Bitte einen anderen Zielordner wählen.", e_serverTwoMaps: "Auf dem Server sind mehrere Karten aktiv, ein Mods-Ordner darf nur eine enthalten."
+    mapPill: "Karte: {m}", mapNone: "Keine Mod-Karte (Grundspiel-Karte)", tMap: "Karte", alertNoMapFolder: "Für die Server-Karte {m} gibt es keinen Kartenordner", alertNoMapFolderText: "In {r} liegt kein Ordner mit dieser Karte. Der Zielordner wird eigenständig angelegt und enthält dann genau diese eine Karte.", alertMapFolder: "Kartenordner für {m} vorhanden: {f}", alertMapFolderText: "Der Zielordner bleibt trotzdem getrennt, damit er exakt dem Server entspricht.", alertTwoMaps: "Zwei Karten im Zielordner", alertTwoMapsText: "Der Zielordner enthält bereits {x}, der Server nutzt {m}. Ein Mods-Ordner darf nur eine Karte enthalten. Bitte einen anderen Zielordner wählen.", alertMapSwitch: "Der Server hat die Karte gewechselt", alertMapSwitchText: "{x} liegt noch im Zielordner und wird beim Abgleichen herausgenommen.", alertServerTwoMaps: "Auf dem Server sind mehrere Karten aktiv", alertServerTwoMapsText: "Ein Mods-Ordner darf nur eine Karte enthalten. Abgleichen ist gesperrt.", e_twoMaps: "Zwei Karten: Der Zielordner enthält bereits {a}. Bitte einen anderen Zielordner wählen.", e_serverTwoMaps: "Auf dem Server sind mehrere Karten aktiv, ein Mods-Ordner darf nur eine enthalten.",
+    modePull: "Vom Server", modePush: "Zum Server",
+    pushSavegame: "Lokales Savegame", pushPickSave: "Ordner wählen", pushNoSaves: "Keine lokalen Savegames gefunden", pushTargetSlot: "Ziel-Slot auf dem Server", pushSlotLabel: "Slot {n}", pushSlotOccupied: "Slot {n} — {name}", pushSlotRunning: " (läuft)", pushSlotActive: " (aktiv)",
+    pushOptSave: "Savegame hochladen", pushOptStart: "Server danach wieder starten",
+    pushStep1: "Vergleichen", pushStep2: "Hochladen", pushStep3: "Fertig", pushDoCheck: "Savegame prüfen", pushDoApply: "Auf Server hochladen", pushNotChecked: "Noch nicht verglichen", pushNotCheckedText: "Wähle ein lokales Savegame und einen Ziel-Slot. „Savegame prüfen“ vergleicht die benötigten Mods mit dem Server, ohne etwas zu verändern.",
+    pushH1: "Liest die Mods des Savegames und vergleicht sie mit dem Server. Es wird noch nichts hochgeladen.", pushH1Blocked: "Behebe zuerst die Probleme oben und prüfe erneut.", pushH2: "Erstellt zuerst ein geprüftes Backup, lädt fehlende/abweichende Mods hoch, überträgt optional das Savegame und aktiviert genau das Modset auf dem Server.", pushH3: "Server und Savegame stimmen überein.",
+    pushModsInSave: "Mods im Savegame", pushSaveMeta: "{m} · {n} Mods · {s} · {f} Dateien",
+    pgUpload: "Wird hochgeladen", pgUploadDesc: "Fehlt auf dem Server und wird aus deiner lokalen Sammlung hochgeladen ({size}).",
+    pgReplace: "Wird ersetzt", pgReplaceDesc: "Auf dem Server liegt eine andere Datei. Sie wird zuerst lokal gesichert, dann deaktiviert, entfernt und durch deine lokale Version ersetzt ({size}).",
+    pgActivate: "Wird aktiviert", pgActivateDesc: "Liegt passend auf dem Server, ist dort aber ausgeschaltet und wird aktiviert.",
+    pgDeactivate: "Wird deaktiviert", pgDeactivateDesc: "Auf dem Server aktiv, wird aber von diesem Savegame nicht genutzt. Wird nur deaktiviert, nicht gelöscht.",
+    pgMissing: "Fehlt lokal", pgMissingDesc: "Im Savegame eingetragen, aber auf deinem PC nicht gefunden. Lege die Dateien in deinen Mods-Ordner oder deine Bibliothek und prüfe erneut.",
+    pgMismatch: "Falsche Version/Hash", pgMismatchDesc: "Dateiname lokal gefunden, aber Hash oder Version stimmt nicht exakt mit dem Savegame überein. Zum Schutz des Savegames wird keine andere Version verwendet.",
+    pgDlcMissing: "DLC fehlt auf dem Server", pgDlcMissingDesc: "Dieses DLC wird vom Savegame genutzt, ist aber auf dem Server nicht vorhanden. DLCs können nicht hochgeladen werden.",
+    pgNoMp: "Nicht multiplayer-fähig (übersprungen)", pgNoMpDesc: "In der modDesc.xml fehlt multiplayer supported=\"true\". Der Server akzeptiert diese Mods nicht, sie werden deshalb nicht hochgeladen oder aktiviert.",
+    pgOk: "Passt bereits", pgOkDesc: "Passend auf dem Server vorhanden und bereits aktiv.",
+    pgDlcOk: "DLC vorhanden", pgDlcOkDesc: "DLC ist auf dem Server installiert und wird beim Synchronisieren aktiviert.",
+    pgUnused: "Auf dem Server ungenutzt", pgUnusedDesc: "Liegt inaktiv auf dem Server und bleibt unangetastet.",
+    pushAlertLogin: "Admin-Login erforderlich", pushAlertLoginText: "Trage in den Server-Einstellungen Benutzername und Passwort für das Webinterface ein, um zum Server zu synchronisieren.",
+    pushAlertNoModRights: "Keine Mod-Rechte", pushAlertNoModRightsText: "Dein Webinterface-Benutzer darf auf diesem Server keine Mods hochladen oder löschen.",
+    pushAlertNoSaveRights: "Keine Savegame-Rechte", pushAlertNoSaveRightsText: "Dein Webinterface-Benutzer darf auf diesem Server keine Savegames hochladen.",
+    pushAlertNoCtrlRights: "Keine Steuerungs-Rechte", pushAlertNoCtrlRightsText: "Dein Webinterface-Benutzer darf den Server nicht starten, stoppen oder den Savegame-Slot wechseln.",
+    pushAlertOnline: "Server läuft gerade", pushAlertOnlineText: "Zum Ändern von Mods und Savegame wird der Server vorübergehend gestoppt.",
+    pushAlertMissing: "{n} Mods fehlen lokal", pushAlertMissing1: "1 Mod fehlt lokal", pushAlertMissingText: "Ohne diese lokalen Dateien kann nicht hochgeladen werden.",
+    pushAlertMismatch: "{n} Mods haben falsche Version/Hash", pushAlertMismatch1: "1 Mod hat falsche Version/Hash", pushAlertMismatchText: "Es werden ausschließlich exakte Mod-Versionen aus dem Savegame übertragen. Ersetze die lokale Datei durch die passende Version und prüfe erneut.",
+    pushAlertDlc: "{n} DLCs fehlen auf dem Server", pushAlertDlc1: "1 DLC fehlt auf dem Server", pushAlertDlcText: "DLCs können nicht über das Webinterface hochgeladen werden.",
+    pushAlertSubfolders: "{n} Unterordner werden übersprungen", pushAlertSubfolders1: "1 Unterordner wird übersprungen", pushAlertSubfoldersText: "Das GIANTS-Webinterface erlaubt keine Unterordner in Savegame-ZIPs. Es werden nur Dateien direkt im Savegame-Ordner gepackt.",
+    pushModalTitle: "Zum Server synchronisieren", pushModalSub: "Server: {s} · Ziel-Slot: {slot}", pushGo: "Backup erstellen & hochladen",
+    pushSumBackup: "Vorab-Backup (geprüft)", pushSumBackupSub: "Savegame-Slot & zu ersetzende Mods werden vor Änderungen gesichert",
+    pushSumStop: "Server wird gestoppt", pushSumUpload: "Neue Mods hochladen", pushSumReplace: "Mods ersetzen", pushSumActivate: "Mods aktivieren", pushSumDeactivate: "Mods deaktivieren", pushSumSave: "Savegame hochladen", pushSumSaveSub: "{n} → Slot {slot}", pushSumStart: "Server danach wieder starten",
+    pushConfirmStop: "Ich bin einverstanden, dass der laufende Server gestoppt wird.",
+    pushConfirmOverwrite: "Ich bin einverstanden, dass Slot {slot} ({name}) auf dem Server überschrieben wird.",
+    jPushCheck: "Savegame wird mit Server verglichen", jPushApply: "Synchronisierung zum Server", jPushRestore: "Backup wird auf Server wiederhergestellt",
+    pBackup: "Backup sichern & prüfen", pStop: "Server stoppen", pUpload: "Mods hochladen", pSavegame: "Savegame hochladen", pActivate: "Slot & Mods aktivieren", pStartServer: "Server starten",
+    donePushCheck: "Vergleich abgeschlossen.", donePushApply: "Savegame und Modset wurden erfolgreich zum Server synchronisiert.", donePushRestore: "Server wurde aus dem Backup wiederhergestellt.",
+    tSaveVer: "Save v{v}", tSrvVer: "Server v{v}", tDlc: "DLC", tRequired: "erforderlich",
+    e_adminLoginRequired: "Für das Synchronisieren zum Server muss ein Webinterface-Login eingetragen sein.",
+    e_noModRights: "Dein Webinterface-Benutzer hat keine Rechte zum Hochladen oder Löschen von Mods.",
+    e_noSavegameRights: "Dein Webinterface-Benutzer hat keine Rechte zum Hochladen von Savegames.",
+    e_noControlRights: "Dein Webinterface-Benutzer darf den Server nicht steuern oder den Slot ändern.",
+    e_savegameInvalid: "Ungültiger Savegame-Ordner (careerSavegame.xml fehlt): {a}",
+    e_serverRunningPush: "Der Server läuft noch. Bitte zuerst stoppen.",
+    e_serverStopTimeout: "Der Server wurde nicht rechtzeitig gestoppt.",
+    e_uploadFailed: "Upload fehlgeschlagen: {a}",
+    e_serverActionFailed: "Server meldet Fehler: {a}",
+    e_missingLocalMods: "{a} Mods aus dem Savegame fehlen lokal.",
+    e_activationIncomplete: "Nicht alle benötigten Mods/DLCs konnten auf dem Server aktiviert werden ({a}). Der Server wurde zum Schutz des Savegames offline gelassen.",
+    e_pushDisabled: "Der Push-Modus ist in den Einstellungen deaktiviert.",
+    e_exactModMismatch: "Exakte Mod-Version/Hash stimmt nicht überein: {a}",
+    e_backupNoDownload: "Backup fehlgeschlagen: Mod-Download nicht verfügbar ({a}). Es wurde nichts auf dem Server verändert.",
+    e_backupSavegameFailed: "Backup fehlgeschlagen: Savegame konnte nicht heruntergeladen werden ({a}). Es wurde nichts auf dem Server verändert.",
+    e_backupCorrupt: "Backup-Prüfung fehlgeschlagen (ZIP beschädigt oder unvollständig): {a}. Es wurde nichts auf dem Server verändert.",
+    e_backupMissing: "Backup-Datei fehlt lokal: {a}",
+    e_pendingRestoreRequired: "Bitte stelle zuerst das unterbrochene Backup wieder her ({a}), bevor du erneut hochlädst.",
+    e_slotStateUnknown: "Der Zustand von Slot {a} konnte nicht eindeutig gelesen werden. Aus Sicherheitsgründen wurde nichts überschrieben.",
+    e_serverChangedSinceCheck: "Auf dem Server wurde zwischenzeitlich eine Mod hinzugefügt ({a}). Bitte erneut prüfen.",
+    e_uploadVerifyFailed: "Die hochgeladene Datei konnte auf dem Server nicht bestätigt werden: {a}",
+    pushH1PendingRestore: "Stelle zuerst das unterbrochene Backup oben wieder her.",
+    pushSetting: "Push zum Server (experimentell)", pushSettingToggle: "„Zum Server“-Modus aktivieren", pushSettingHint: "Warnung: Im Push-Modus stoppt das Tool deinen Server, überschreibt Savegame-Slots und ersetzt Mod-Dateien über das GIANTS-Webinterface. Nur für Server-Admins empfohlen. Vor jeder Änderung wird ein geprüftes lokales Backup erstellt.",
+    pushEnableConfirm: "Push-Modus wirklich aktivieren? Damit kann das Tool deinen Server stoppen, Savegames überschreiben und Mods ersetzen (mit vorherigem Backup). Nur fortfahren, wenn du Admin-Rechte hast und das Risiko verstehst.",
+    backupFailTitle: "Letzter Upload wurde unterbrochen", backupFailText: "Vom {t} (Slot {slot}, Schritt: {step}). Stelle den vorherigen Server-Zustand aus dem verifizierten lokalen Backup wieder her.",
+    backupRestoreBtn: "Backup jetzt wiederherstellen", backupOpenDir: "Backup-Ordner öffnen", backupRollbackLink: "Letzten Upload rückgängig machen (Backup vom {t})",
+    backupRestoreConfirm: "Den vorherigen Server-Zustand aus dem Backup vom {t} jetzt wiederherstellen?",
+    pushDlcMissingNoStart: "Mindestens ein benötigtes DLC fehlt auf dem Server. Der Server wird nach dem Hochladen NICHT automatisch gestartet, um das Savegame zu schützen.",
+    pushAlertNoMp: "{n} Mods nicht multiplayer-fähig (werden übersprungen)", pushAlertNoMp1: "1 Mod nicht multiplayer-fähig (wird übersprungen)", pushAlertNoMpText: "Laut modDesc.xml unterstützen diese Mods keinen Multiplayer und werden vom Dedicated Server abgelehnt. Sie werden nicht übertragen.",
+    pushSumSkipNoMp: "Übersprungen (nicht MP-fähig)"
   },
   en: {
     tagline: "Mods exactly as on the server", servers: "Servers", addServer: "Add server", library: "Mod library", change: "Change", open: "Open",
@@ -584,7 +686,72 @@ const I18N = {
     rvTitle: "Check mods against the server again", rvSub: "Tick the mods that show a red warning triangle in the in-game server details. Only these are downloaded from the server again and compared on the next sync.", rvSelected: "Check selected again", rvSelectedN: "Check {n} selected again", rvAll: "Check all again", rvSearch: "Search mods", rvAllConfirm: "Really download all mods from the server again? This takes long depending on the number of mods.",
     step1: "Check", step2: "Sync", step3: "Activate", step4: "Join", doCheck: "Check server", doRecheck: "Check again", doApply: "Sync now", doActivate: "Activate folder", doLaunch: "Start game", h1: "Reads the server's mod list and compares it with your library. Nothing is changed yet.", h1Blocked: "Fix the problem above first, then check again.", h2: "Downloads missing and different mods and builds the folder so it matches the server exactly.", h3: "Switches the game to this folder so it loads exactly the server's mods.", h3Game: "Please close the game first, otherwise it overwrites the setting.", h4: "All set. Start the game and join the server.", h4Game: "The game is already running. If it was started before activating, restart it once.", reverify: "Trouble joining? Check all mods against the server again", editServer: "Edit server", e_launchFailed: "The game could not be started: {a} Please start it yourself as usual, the folder is already activated.",
     gCheck: "Present, will be compared with the server", gCheckDesc: "Same version and size as on the server. Only the game hash shows whether the file is exactly the same. The server file is downloaded once when syncing: if it is identical your file stays in use, otherwise the server file goes into the target folder.", sCheck: "Download from server and compare", 
-    mapPill: "Map: {m}", mapNone: "No mod map (base game map)", tMap: "Map", alertNoMapFolder: "There is no map folder for the server map {m}", alertNoMapFolderText: "{r} contains no folder with this map. The target folder is created on its own and then holds exactly this one map.", alertMapFolder: "Map folder for {m} exists: {f}", alertMapFolderText: "The target folder still stays separate so it matches the server exactly.", alertTwoMaps: "Two maps in the target folder", alertTwoMapsText: "The target folder already contains {x}, the server uses {m}. A mods folder must only contain one map. Please choose a different target folder.", alertMapSwitch: "The server switched maps", alertMapSwitchText: "{x} is still in the target folder and is taken out when syncing.", alertServerTwoMaps: "Several maps are active on the server", alertServerTwoMapsText: "A mods folder must only contain one map. Syncing is blocked.", e_twoMaps: "Two maps: the target folder already contains {a}. Please choose a different target folder.", e_serverTwoMaps: "Several maps are active on the server, a mods folder must only contain one."
+    mapPill: "Map: {m}", mapNone: "No mod map (base game map)", tMap: "Map", alertNoMapFolder: "There is no map folder for the server map {m}", alertNoMapFolderText: "{r} contains no folder with this map. The target folder is created on its own and then holds exactly this one map.", alertMapFolder: "Map folder for {m} exists: {f}", alertMapFolderText: "The target folder still stays separate so it matches the server exactly.", alertTwoMaps: "Two maps in the target folder", alertTwoMapsText: "The target folder already contains {x}, the server uses {m}. A mods folder must only contain one map. Please choose a different target folder.", alertMapSwitch: "The server switched maps", alertMapSwitchText: "{x} is still in the target folder and is taken out when syncing.", alertServerTwoMaps: "Several maps are active on the server", alertServerTwoMapsText: "A mods folder must only contain one map. Syncing is blocked.", e_twoMaps: "Two maps: the target folder already contains {a}. Please choose a different target folder.", e_serverTwoMaps: "Several maps are active on the server, a mods folder must only contain one.",
+    modePull: "From Server", modePush: "To Server",
+    pushSavegame: "Local savegame", pushPickSave: "Browse folder", pushNoSaves: "No local savegames found", pushTargetSlot: "Target server slot", pushSlotLabel: "Slot {n}", pushSlotOccupied: "Slot {n} — {name}", pushSlotRunning: " (running)", pushSlotActive: " (active)",
+    pushOptSave: "Upload savegame", pushOptStart: "Restart server after sync",
+    pushStep1: "Compare", pushStep2: "Upload", pushStep3: "Ready", pushDoCheck: "Check savegame", pushDoApply: "Sync to server", pushNotChecked: "Not compared yet", pushNotCheckedText: "Pick a local savegame and target slot. Check savegame compares the required mods with the server without changing anything.",
+    pushH1: "Reads the savegame's mod list and compares it with the server. Nothing is uploaded yet.", pushH1Blocked: "Fix the issues above first, then check again.", pushH2: "Creates a verified backup first, uploads missing/changed mods, optionally pushes the savegame and activates the exact modset on the server.", pushH3: "Server and savegame match.",
+    pushModsInSave: "mods in savegame", pushSaveMeta: "{m} · {n} mods · {s} · {f} files",
+    pgUpload: "Will be uploaded", pgUploadDesc: "Missing on the server and will be uploaded from your local collection ({size}).",
+    pgReplace: "Will be replaced", pgReplaceDesc: "The server has a different file. It will be backed up locally first, then deactivated, removed and replaced with your local version ({size}).",
+    pgActivate: "Will be activated", pgActivateDesc: "Matches on the server, currently inactive there, and will be activated.",
+    pgDeactivate: "Will be deactivated", pgDeactivateDesc: "Active on the server but not used by this savegame. Will only be deactivated, never deleted.",
+    pgMissing: "Missing locally", pgMissingDesc: "Referenced by the savegame but not found on your PC. Add these files to your mods folder or library and check again.",
+    pgMismatch: "Wrong version/hash", pgMismatchDesc: "File found locally, but its hash or version does not exactly match the savegame. For safety, no mismatched version will be uploaded.",
+    pgDlcMissing: "DLC missing on server", pgDlcMissingDesc: "Used by the savegame but not installed on the server. DLCs cannot be uploaded.",
+    pgNoMp: "No multiplayer support (skipped)", pgNoMpDesc: "modDesc.xml does not set multiplayer supported=\"true\". Dedicated servers reject these mods, so they will not be uploaded or activated.",
+    pgOk: "Already matching", pgOkDesc: "Present and active on the server with the matching version.",
+    pgDlcOk: "DLC installed", pgDlcOkDesc: "Installed on the server and will be activated when syncing.",
+    pgUnused: "Unused on server", pgUnusedDesc: "Inactive on the server. Left untouched.",
+    pushAlertLogin: "Admin login required", pushAlertLoginText: "Add the web interface username and password in the server settings to sync to the server.",
+    pushAlertNoModRights: "No mod permissions", pushAlertNoModRightsText: "Your web interface user cannot upload or delete mods on this server.",
+    pushAlertNoSaveRights: "No savegame permissions", pushAlertNoSaveRightsText: "Your web interface user cannot upload savegames on this server.",
+    pushAlertNoCtrlRights: "No server control permissions", pushAlertNoCtrlRightsText: "Your web interface user cannot start/stop the server or change the savegame slot.",
+    pushAlertOnline: "Server is currently running", pushAlertOnlineText: "The server will be stopped temporarily to update mods and savegame.",
+    pushAlertMissing: "{n} mods are missing locally", pushAlertMissing1: "1 mod is missing locally", pushAlertMissingText: "Cannot push until these local files are available.",
+    pushAlertMismatch: "{n} mods have wrong version/hash", pushAlertMismatch1: "1 mod has wrong version/hash", pushAlertMismatchText: "Only exact mod versions referenced by the savegame may be uploaded. Provide the matching version locally and check again.",
+    pushAlertDlc: "{n} DLCs are missing on the server", pushAlertDlc1: "1 DLC is missing on the server", pushAlertDlcText: "DLCs cannot be uploaded via the web interface.",
+    pushAlertSubfolders: "{n} subfolders will be skipped", pushAlertSubfolders1: "1 subfolder will be skipped", pushAlertSubfoldersText: "The GIANTS web interface rejects subfolders in savegame ZIPs. Only top-level files are packed.",
+    pushModalTitle: "Sync to server", pushModalSub: "Server: {s} · Target slot: {slot}", pushGo: "Back up & push now",
+    pushSumBackup: "Verified backup first", pushSumBackupSub: "Target savegame slot & replaced mods are backed up before any change",
+    pushSumStop: "Stop running server", pushSumUpload: "Upload new mods", pushSumReplace: "Replace mods", pushSumActivate: "Activate mods", pushSumDeactivate: "Deactivate mods", pushSumSave: "Upload savegame", pushSumSaveSub: "{n} → Slot {slot}", pushSumStart: "Restart server afterwards",
+    pushConfirmStop: "I understand that the running server will be stopped.",
+    pushConfirmOverwrite: "I understand that slot {slot} ({name}) on the server will be overwritten.",
+    jPushCheck: "Comparing savegame with server", jPushApply: "Syncing to server", jPushRestore: "Restoring backup to server",
+    pBackup: "Back up & verify", pStop: "Stop server", pUpload: "Upload mods", pSavegame: "Upload savegame", pActivate: "Activate slot & mods", pStartServer: "Start server",
+    donePushCheck: "Comparison finished.", donePushApply: "Savegame and modset were synced to the server.", donePushRestore: "Server was restored from backup.",
+    tSaveVer: "save v{v}", tSrvVer: "server v{v}", tDlc: "DLC", tRequired: "required",
+    e_adminLoginRequired: "A web interface login is required to sync to the server.",
+    e_noModRights: "Your web interface user has no permission to upload or delete mods.",
+    e_noSavegameRights: "Your web interface user has no permission to upload savegames.",
+    e_noControlRights: "Your web interface user cannot control the server or change the savegame slot.",
+    e_savegameInvalid: "Invalid savegame folder (careerSavegame.xml missing): {a}",
+    e_serverRunningPush: "The server is still running. Please stop it first.",
+    e_serverStopTimeout: "The server did not stop in time.",
+    e_uploadFailed: "Upload failed: {a}",
+    e_serverActionFailed: "Server reported an error: {a}",
+    e_missingLocalMods: "{a} mods from the savegame are missing locally.",
+    e_activationIncomplete: "Not all required mods/DLCs could be activated on the server ({a}). The server was left offline to protect your savegame.",
+    e_pushDisabled: "Push mode is disabled in settings.",
+    e_exactModMismatch: "Exact mod version/hash mismatch: {a}",
+    e_backupNoDownload: "Backup failed: mod download unavailable ({a}). Nothing was changed on the server.",
+    e_backupSavegameFailed: "Backup failed: could not download savegame ({a}). Nothing was changed on the server.",
+    e_backupCorrupt: "Backup verification failed (corrupt or incomplete ZIP): {a}. Nothing was changed on the server.",
+    e_backupMissing: "Backup file missing locally: {a}",
+    e_pendingRestoreRequired: "Please restore the interrupted backup first ({a}) before starting another push.",
+    e_slotStateUnknown: "Could not determine whether slot {a} is occupied. Push aborted to avoid overwriting it without a backup.",
+    e_serverChangedSinceCheck: "A mod was added to the server after the last check ({a}). Please check again.",
+    e_uploadVerifyFailed: "Could not verify the uploaded file on the server: {a}",
+    pushH1PendingRestore: "Restore the interrupted backup above first.",
+    pushSetting: "Push to server (experimental)", pushSettingToggle: "Enable 'To Server' mode", pushSettingHint: "Warning: Push mode stops your server, overwrites savegame slots, and replaces mod files through the GIANTS web interface. Recommended for server admins only. A verified local backup is taken before any change.",
+    pushEnableConfirm: "Enable push mode? This allows the tool to stop your server, overwrite savegame slots, and replace mods (with a verified backup first). Only continue if you have admin access and understand the risks.",
+    backupFailTitle: "Last push was interrupted", backupFailText: "From {t} (slot {slot}, step: {step}). Restore the previous server state from the verified local backup.",
+    backupRestoreBtn: "Restore backup now", backupOpenDir: "Open backup folder", backupRollbackLink: "Roll back last push (backup from {t})",
+    backupRestoreConfirm: "Restore the previous server state from the backup taken at {t}?",
+    pushDlcMissingNoStart: "At least one required DLC is missing on the server. The server will NOT be started automatically after uploading in order to protect your savegame.",
+    pushAlertNoMp: "{n} mods do not support multiplayer (skipped)", pushAlertNoMp1: "1 mod does not support multiplayer (skipped)", pushAlertNoMpText: "According to modDesc.xml these mods are singleplayer-only and rejected by dedicated servers. They will not be uploaded or activated.",
+    pushSumSkipNoMp: "Skipped (singleplayer-only)"
   },
   fr: {
     tagline: "Les mods exactement comme sur le serveur", servers: "Serveurs", addServer: "Ajouter un serveur", library: "Bibliothèque de mods", change: "Modifier", open: "Ouvrir",
@@ -657,7 +824,72 @@ const I18N = {
     rvTitle: "Revérifier des mods avec le serveur", rvSub: "Cochez les mods qui affichent un triangle rouge dans les détails du serveur en jeu. Seuls ceux-ci seront retéléchargés depuis le serveur et comparés lors de la prochaine synchronisation.", rvSelected: "Revérifier la sélection", rvSelectedN: "Revérifier {n} mods sélectionnés", rvAll: "Tout revérifier", rvSearch: "Chercher un mod", rvAllConfirm: "Vraiment retélécharger tous les mods depuis le serveur ? Cela peut être long selon le nombre de mods.",
     step1: "Vérifier", step2: "Synchroniser", step3: "Activer", step4: "Rejoindre", doCheck: "Vérifier le serveur", doRecheck: "Vérifier à nouveau", doApply: "Synchroniser maintenant", doActivate: "Activer le dossier", doLaunch: "Lancer le jeu", h1: "Lit la liste des mods du serveur et la compare avec votre bibliothèque. Rien n'est encore modifié.", h1Blocked: "Corrigez d'abord le problème ci-dessus, puis vérifiez à nouveau.", h2: "Télécharge les mods manquants et différents et construit le dossier pour qu'il corresponde exactement au serveur.", h3: "Règle le jeu sur ce dossier pour qu'il charge exactement les mods du serveur.", h3Game: "Fermez d'abord le jeu, sinon il écrase le réglage.", h4: "Tout est prêt. Lancez le jeu et rejoignez le serveur.", h4Game: "Le jeu est déjà lancé. S'il a été démarré avant l'activation, relancez-le une fois.", reverify: "Problème pour rejoindre ? Revérifier tous les mods avec le serveur", editServer: "Modifier le serveur", e_launchFailed: "Impossible de lancer le jeu : {a} Lancez-le vous-même comme d'habitude, le dossier est déjà activé.",
     gCheck: "Présent, sera comparé avec le serveur", gCheckDesc: "Même version et même taille que sur le serveur. Seul le hash du jeu montre si le fichier est exactement identique. Le fichier du serveur est téléchargé une fois lors de la synchronisation : s'il est identique, votre fichier reste utilisé, sinon le fichier du serveur va dans le dossier cible.", sCheck: "Télécharger depuis le serveur et comparer", 
-    mapPill: "Carte : {m}", mapNone: "Pas de carte mod (carte du jeu de base)", tMap: "Carte", alertNoMapFolder: "Aucun dossier de carte pour la carte du serveur {m}", alertNoMapFolderText: "{r} ne contient aucun dossier avec cette carte. Le dossier cible est créé à part et contient alors exactement cette carte.", alertMapFolder: "Dossier de carte pour {m} présent : {f}", alertMapFolderText: "Le dossier cible reste séparé afin de correspondre exactement au serveur.", alertTwoMaps: "Deux cartes dans le dossier cible", alertTwoMapsText: "Le dossier cible contient déjà {x}, le serveur utilise {m}. Un dossier de mods ne doit contenir qu'une seule carte. Veuillez choisir un autre dossier cible.", alertMapSwitch: "Le serveur a changé de carte", alertMapSwitchText: "{x} est encore dans le dossier cible et sera retiré lors de la synchronisation.", alertServerTwoMaps: "Plusieurs cartes sont actives sur le serveur", alertServerTwoMapsText: "Un dossier de mods ne doit contenir qu'une seule carte. La synchronisation est bloquée.", e_twoMaps: "Deux cartes : le dossier cible contient déjà {a}. Veuillez choisir un autre dossier cible.", e_serverTwoMaps: "Plusieurs cartes sont actives sur le serveur, un dossier de mods ne doit en contenir qu'une."
+    mapPill: "Carte : {m}", mapNone: "Pas de carte mod (carte du jeu de base)", tMap: "Carte", alertNoMapFolder: "Aucun dossier de carte pour la carte du serveur {m}", alertNoMapFolderText: "{r} ne contient aucun dossier avec cette carte. Le dossier cible est créé à part et contient alors exactement cette carte.", alertMapFolder: "Dossier de carte pour {m} présent : {f}", alertMapFolderText: "Le dossier cible reste séparé afin de correspondre exactement au serveur.", alertTwoMaps: "Deux cartes dans le dossier cible", alertTwoMapsText: "Le dossier cible contient déjà {x}, le serveur utilise {m}. Un dossier de mods ne doit contenir qu'une seule carte. Veuillez choisir un autre dossier cible.", alertMapSwitch: "Le serveur a changé de carte", alertMapSwitchText: "{x} est encore dans le dossier cible et sera retiré lors de la synchronisation.", alertServerTwoMaps: "Plusieurs cartes sont actives sur le serveur", alertServerTwoMapsText: "Un dossier de mods ne doit contenir qu'une seule carte. La synchronisation est bloquée.", e_twoMaps: "Deux cartes : le dossier cible contient déjà {a}. Veuillez choisir un autre dossier cible.", e_serverTwoMaps: "Plusieurs cartes sont actives sur le serveur, un dossier de mods ne doit en contenir qu'une.",
+    modePull: "Du serveur", modePush: "Vers le serveur",
+    pushSavegame: "Sauvegarde locale", pushPickSave: "Parcourir", pushNoSaves: "Aucune sauvegarde locale trouvée", pushTargetSlot: "Emplacement cible sur le serveur", pushSlotLabel: "Slot {n}", pushSlotOccupied: "Slot {n} — {name}", pushSlotRunning: " (en cours)", pushSlotActive: " (actif)",
+    pushOptSave: "Envoyer la sauvegarde", pushOptStart: "Redémarrer le serveur ensuite",
+    pushStep1: "Comparer", pushStep2: "Envoyer", pushStep3: "Prêt", pushDoCheck: "Vérifier la sauvegarde", pushDoApply: "Envoyer vers le serveur", pushNotChecked: "Pas encore comparé", pushNotCheckedText: "Choisissez une sauvegarde locale et un slot cible. Vérifier compare les mods requis avec le serveur sans rien modifier.",
+    pushH1: "Lit la liste des mods de la sauvegarde et la compare avec le serveur. Rien n'est encore envoyé.", pushH1Blocked: "Corrigez d'abord les problèmes ci-dessus puis vérifiez à nouveau.", pushH2: "Crée d'abord une sauvegarde vérifiée, envoie les mods manquants/modifiés, envoie la sauvegarde en option et active exactement ce modset sur le serveur.", pushH3: "Le serveur et la sauvegarde correspondent.",
+    pushModsInSave: "mods dans la sauvegarde", pushSaveMeta: "{m} · {n} mods · {s} · {f} fichiers",
+    pgUpload: "Sera envoyé", pgUploadDesc: "Absent du serveur et sera envoyé depuis votre PC ({size}).",
+    pgReplace: "Sera remplacé", pgReplaceDesc: "Un autre fichier existe sur le serveur. Il sera sauvegardé localement d'abord, puis désactivé, supprimé et remplacé par votre version locale ({size}).",
+    pgActivate: "Sera activé", pgActivateDesc: "Déjà présent et conforme sur le serveur, actuellement inactif, il sera activé.",
+    pgDeactivate: "Sera désactivé", pgDeactivateDesc: "Actif sur le serveur mais non utilisé par cette sauvegarde. Sera seulement désactivé, jamais supprimé.",
+    pgMissing: "Manquant en local", pgMissingDesc: "Listé dans la sauvegarde mais introuvable sur votre PC. Ajoutez ces fichiers et revérifiez.",
+    pgMismatch: "Mauvaise version/hash", pgMismatchDesc: "Fichier trouvé localement, mais son hash ou sa version ne correspond pas exactement à la sauvegarde. Par sécurité, aucune autre version ne sera envoyée.",
+    pgDlcMissing: "DLC manquant sur le serveur", pgDlcMissingDesc: "Utilisé par la sauvegarde mais absent du serveur. Les DLC ne peuvent pas être envoyés.",
+    pgNoMp: "Pas de support multijoueur (ignoré)", pgNoMpDesc: "modDesc.xml ne définit pas multiplayer supported=\"true\". Le serveur dédié refuse ces mods, ils ne seront ni envoyés ni activés.",
+    pgOk: "Déjà conforme", pgOkDesc: "Présent et actif sur le serveur avec la bonne version.",
+    pgDlcOk: "DLC installé", pgDlcOkDesc: "Installé sur le serveur et sera activé lors de la synchronisation.",
+    pgUnused: "Inutilisé sur le serveur", pgUnusedDesc: "Inactif sur le serveur. Conservé tel quel.",
+    pushAlertLogin: "Connexion admin requise", pushAlertLoginText: "Ajoutez le nom d'utilisateur et le mot de passe de l'interface web dans les paramètres du serveur.",
+    pushAlertNoModRights: "Droits mods insuffisants", pushAlertNoModRightsText: "Votre utilisateur ne peut pas envoyer ou supprimer des mods sur ce serveur.",
+    pushAlertNoSaveRights: "Droits sauvegarde insuffisants", pushAlertNoSaveRightsText: "Votre utilisateur ne peut pas envoyer de sauvegardes sur ce serveur.",
+    pushAlertNoCtrlRights: "Droits contrôle insuffisants", pushAlertNoCtrlRightsText: "Votre utilisateur ne peut pas démarrer/arrêter le serveur ni changer le slot.",
+    pushAlertOnline: "Le serveur est en cours d'exécution", pushAlertOnlineText: "Le serveur sera arrêté temporairement pour mettre à jour les mods et la sauvegarde.",
+    pushAlertMissing: "{n} mods manquent en local", pushAlertMissing1: "1 mod manque en local", pushAlertMissingText: "Envoi impossible tant que ces fichiers locaux manquent.",
+    pushAlertMismatch: "{n} mods ont une mauvaise version/hash", pushAlertMismatch1: "1 mod a une mauvaise version/hash", pushAlertMismatchText: "Seules les versions exactes indiquées dans la sauvegarde sont envoyées. Fournissez la bonne version localement et revérifiez.",
+    pushAlertDlc: "{n} DLC manquent sur le serveur", pushAlertDlc1: "1 DLC manque sur le serveur", pushAlertDlcText: "Les DLC ne peuvent pas être envoyés via l'interface web.",
+    pushAlertSubfolders: "{n} sous-dossiers ignorés", pushAlertSubfolders1: "1 sous-dossier ignoré", pushAlertSubfoldersText: "L'interface web GIANTS refuse les sous-dossiers dans les ZIP de sauvegarde. Seuls les fichiers à la racine sont inclus.",
+    pushModalTitle: "Envoyer vers le serveur", pushModalSub: "Serveur : {s} · Slot cible : {slot}", pushGo: "Sauvegarder & envoyer",
+    pushSumBackup: "Sauvegarde vérifiée préalable", pushSumBackupSub: "Le slot cible et les mods remplacés sont sauvegardés avant toute modification",
+    pushSumStop: "Arrêter le serveur", pushSumUpload: "Envoyer nouveaux mods", pushSumReplace: "Remplacer mods", pushSumActivate: "Activer mods", pushSumDeactivate: "Désactiver mods", pushSumSave: "Envoyer la sauvegarde", pushSumSaveSub: "{n} → Slot {slot}", pushSumStart: "Redémarrer le serveur ensuite",
+    pushConfirmStop: "Je comprends que le serveur en cours sera arrêté.",
+    pushConfirmOverwrite: "Je comprends que le slot {slot} ({name}) sera écrasé sur le serveur.",
+    jPushCheck: "Comparaison avec le serveur", jPushApply: "Envoi vers le serveur", jPushRestore: "Restauration de la sauvegarde",
+    pBackup: "Sauvegarde & vérification", pStop: "Arrêt du serveur", pUpload: "Envoi des mods", pSavegame: "Envoi de la sauvegarde", pActivate: "Activation slot & mods", pStartServer: "Démarrage du serveur",
+    donePushCheck: "Comparaison terminée.", donePushApply: "Sauvegarde et mods envoyés au serveur.", donePushRestore: "Le serveur a été restauré depuis la sauvegarde.",
+    tSaveVer: "save v{v}", tSrvVer: "serveur v{v}", tDlc: "DLC", tRequired: "requis",
+    e_adminLoginRequired: "Une connexion à l'interface web est requise pour envoyer vers le serveur.",
+    e_noModRights: "Votre utilisateur n'a pas les droits pour envoyer ou supprimer des mods.",
+    e_noSavegameRights: "Votre utilisateur n'a pas les droits pour envoyer des sauvegardes.",
+    e_noControlRights: "Votre utilisateur ne peut pas contrôler le serveur ni changer de slot.",
+    e_savegameInvalid: "Dossier de sauvegarde invalide (careerSavegame.xml absent) : {a}",
+    e_serverRunningPush: "Le serveur est encore lancé. Arrêtez-le d'abord.",
+    e_serverStopTimeout: "Le serveur ne s'est pas arrêté à temps.",
+    e_uploadFailed: "Échec de l'envoi : {a}",
+    e_serverActionFailed: "Erreur du serveur : {a}",
+    e_missingLocalMods: "{a} mods de la sauvegarde manquent en local.",
+    e_activationIncomplete: "Tous les mods/DLC requis n'ont pas pu être activés sur le serveur ({a}). Le serveur est resté hors ligne pour protéger votre sauvegarde.",
+    e_pushDisabled: "Le mode push est désactivé dans les paramètres.",
+    e_exactModMismatch: "Version/hash exact du mod non conforme : {a}",
+    e_backupNoDownload: "Échec de la sauvegarde : téléchargement du mod indisponible ({a}). Rien n'a été modifié sur le serveur.",
+    e_backupSavegameFailed: "Échec de la sauvegarde : impossible de télécharger la sauvegarde ({a}). Rien n'a été modifié sur le serveur.",
+    e_backupCorrupt: "Vérification de la sauvegarde échouée (ZIP corrompu ou incomplet) : {a}. Rien n'a été modifié sur le serveur.",
+    e_backupMissing: "Fichier de sauvegarde manquant localement : {a}",
+    e_pendingRestoreRequired: "Veuillez d'abord restaurer la sauvegarde interrompue ({a}) avant de relancer un envoi.",
+    e_slotStateUnknown: "Impossible de déterminer si le slot {a} est occupé. Envoi annulé par sécurité.",
+    e_serverChangedSinceCheck: "Un mod a été ajouté sur le serveur depuis la dernière vérification ({a}). Veuillez revérifier.",
+    e_uploadVerifyFailed: "Impossible de vérifier le fichier envoyé sur le serveur : {a}",
+    pushH1PendingRestore: "Restaurez d'abord la sauvegarde interrompue ci-dessus.",
+    pushSetting: "Push vers le serveur (expérimental)", pushSettingToggle: "Activer le mode « Vers le serveur »", pushSettingHint: "Attention : le mode push arrête votre serveur, écrase les slots de sauvegarde et remplace les mods via l'interface web GIANTS. Réservé aux administrateurs. Une sauvegarde locale vérifiée est créée avant toute modification.",
+    pushEnableConfirm: "Activer le mode push ? Cela permet à l'outil d'arrêter votre serveur, d'écraser des sauvegardes et de remplacer des mods (avec sauvegarde vérifiée préalable). Continuez uniquement si vous êtes administrateur et comprenez les risques.",
+    backupFailTitle: "Le dernier envoi a été interrompu", backupFailText: "Du {t} (slot {slot}, étape : {step}). Restaurez l'état précédent du serveur depuis la sauvegarde locale vérifiée.",
+    backupRestoreBtn: "Restaurer maintenant", backupOpenDir: "Ouvrir le dossier de sauvegarde", backupRollbackLink: "Annuler le dernier envoi (sauvegarde du {t})",
+    backupRestoreConfirm: "Restaurer l'état précédent du serveur depuis la sauvegarde du {t} ?",
+    pushDlcMissingNoStart: "Au moins un DLC requis manque sur le serveur. Le serveur ne sera PAS démarré automatiquement après l'envoi pour protéger votre sauvegarde.",
+    pushAlertNoMp: "{n} mods non compatibles multijoueur (ignorés)", pushAlertNoMp1: "1 mod non compatible multijoueur (ignoré)", pushAlertNoMpText: "D'après modDesc.xml, ces mods sont solo uniquement et refusés par le serveur dédié. Ils ne seront pas envoyés.",
+    pushSumSkipNoMp: "Ignorés (solo uniquement)"
   }
 };
 const LOCALES = { de: "de-DE", en: "en-GB", fr: "fr-FR" };
@@ -694,10 +926,23 @@ const GROUPS = [
   { key: "skipmap", label: "gSkip", desc: "gSkipDesc", color: "#3a3f44", compact: true },
   { key: "inactive", label: "gInactive", desc: "gInactiveDesc", color: "#6b5a3a", compact: true }
 ];
-const PHASES = { check: ["fetch", "probe", "scan", "compare"], verify: ["fetch", "probe", "scan", "compare"], apply: ["remove", "download", "link", "recheck"] };
-const PHASE_KEY = { start: "pStart", fetch: "pFetch", probe: "pProbe", scan: "pScan", verify: "pVerify", compare: "pCompare", remove: "pRemove", download: "pDownload", link: "pLink", recheck: "pRecheck" };
+const PUSH_GROUPS = [
+  { key: "upload", label: "pgUpload", desc: "pgUploadDesc", color: "var(--s-upload)" },
+  { key: "replace", label: "pgReplace", desc: "pgReplaceDesc", color: "var(--s-replace)" },
+  { key: "activate", label: "pgActivate", desc: "pgActivateDesc", color: "var(--s-activate)" },
+  { key: "deactivate", label: "pgDeactivate", desc: "pgDeactivateDesc", color: "var(--s-deactivate)" },
+  { key: "missing", label: "pgMissing", desc: "pgMissingDesc", color: "var(--s-missing)" },
+  { key: "mismatch", label: "pgMismatch", desc: "pgMismatchDesc", color: "var(--s-missing)" },
+  { key: "dlc_missing", label: "pgDlcMissing", desc: "pgDlcMissingDesc", color: "var(--s-nodl)" },
+  { key: "no_mp", label: "pgNoMp", desc: "pgNoMpDesc", color: "var(--s-nodl)", compact: true },
+  { key: "ok", label: "pgOk", desc: "pgOkDesc", color: "var(--s-ok)", compact: true },
+  { key: "dlc_ok", label: "pgDlcOk", desc: "pgDlcOkDesc", color: "var(--s-ok)", compact: true },
+  { key: "unused", label: "pgUnused", desc: "pgUnusedDesc", color: "var(--s-unused)", compact: true }
+];
+const PHASES = { check: ["fetch", "probe", "scan", "compare"], verify: ["fetch", "probe", "scan", "compare"], apply: ["remove", "download", "link", "recheck"], pushcheck: ["scan", "fetch", "probe", "compare"], pushapply: ["backup", "stop", "upload", "savegame", "activate", "start"], pushrestore: ["stop", "upload", "savegame", "activate", "start"] };
+const PHASE_KEY = { start: "pStart", fetch: "pFetch", probe: "pProbe", scan: "pScan", verify: "pVerify", compare: "pCompare", remove: "pRemove", download: "pDownload", link: "pLink", recheck: "pRecheck", backup: "pBackup", stop: "pStop", upload: "pUpload", savegame: "pSavegame", activate: "pActivate", startServer: "pStartServer" };
 
-const state = { st: null, sel: null, plan: null, filter: "all", query: "", polling: false, gameRunning: false, editing: null };
+const state = { st: null, sel: null, plan: null, filter: "all", query: "", polling: false, gameRunning: false, editing: null, mode: "pull", savegames: [], savegamesLoaded: false, savegamesDocsDir: "", savegamePath: "", targetSlot: 0, pushPlan: null, pushFilter: "all", pushQuery: "", pushOpts: { uploadSavegame: true, startAfter: true } };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => Number(n).toLocaleString(LOCALES[LANG]);
@@ -770,6 +1015,7 @@ function renderRail() {
   $("dataPath").textContent = st.dataDir || "";
   $("openSettings").title = t("settings");
   $("langSel").value = st.langSetting || "";
+  $("pushEnabledChk").checked = !!st.pushEnabled;
   if (document.activeElement !== $("argsInput")) $("argsInput").value = st.launchArgs || "";
   $("argsHint").textContent = t(st.storeVersion ? "launchArgsStore" : "launchArgsHint");
   renderAbout();
@@ -807,6 +1053,8 @@ function renderMain() {
   const c = plan ? counts(plan) : {};
   const pending = (c.download || 0) + (c.update || 0) + (c.check || 0) + (c.link || 0) + (c.remove || 0);
   const busy = !!(st.job && !st.job.Finished);
+  if (!st.pushEnabled) state.mode = "pull";
+  if (state.mode === "push") { renderPushMain(main, s, busy); return; }
   const blockedByGame = state.gameRunning && s.IsActive;
   let statSub = "";
   if (plan) statSub = pending === 0 && !(c.nodl || c.error) ? t("allGood") : pending > 0 ? tn("toDo", pending) : "";
@@ -821,11 +1069,11 @@ function renderMain() {
   if (plan) meta.push(`<span class="pill">${svg(13, P.clock)}<span>${esc(t("lastCheck", { t: fmtTime(plan.Created) }))}${plan.Thorough ? " · " + esc(t("thoroughDone")) : ""}</span></span>`);
 
   let html = `<section class="hero"><div class="hero-inner"><div style="min-width:0">
-      <div class="eyebrow">${esc(t("serverEyebrow"))}${s.IsActive ? `<span class="badge-live">${esc(t("active"))}</span>` : ""}</div>
+      <div class="eyebrow-row"><div class="eyebrow">${esc(t("serverEyebrow"))}${s.IsActive ? `<span class="badge-live">${esc(t("active"))}</span>` : ""}</div>${modeTabsHtml(busy)}</div>
       <div class="title-row"><h2>${esc(s.Name)}</h2><button class="icon-btn" id="btnEdit" title="${esc(t("editServer"))}" ${busy ? "disabled" : ""}>${svg(16, P.edit, 2.2)}</button></div><div class="hero-meta">${meta.join("")}</div></div>
       ${plan ? `<div class="hero-stat"><div class="num">${fmt(plan.ServerTotal)}</div><div class="lbl">${esc(t("modsOnServer"))}</div><div class="sub">${esc(statSub)}</div></div>` : ""}
     </div>
-    ${flowHtml(s, plan, c, pending, busy)}${restoreHtml(s, busy)}`;
+    ${flowHtml(s, plan, c, pending, busy)}${restoreHtml(s, busy)}${backupBannerHtml(s, busy, false)}`;
   if (plan && plan.Rows.length) {
     const present = GROUPS.filter(g => c[g.key]);
     const segs = present.map(g => `<div class="seg" data-g="${g.key}" style="flex:${c[g.key]};background:${g.color}" data-tip="${esc(t(g.label))}: ${fmt(c[g.key])}"></div>`).join("");
@@ -874,10 +1122,323 @@ function renderMain() {
   $("openTarget").onclick = () => api("/api/open", { path: s.Target }).catch(e => toast(e.message, true));
   main.querySelectorAll(".chip").forEach(b => b.onclick = () => { state.filter = b.dataset.f; renderMain(); });
   main.querySelectorAll(".seg, .legend button").forEach(b => b.onclick = () => { state.filter = b.dataset.g; renderMain(); });
+  bindModeTabs(main);
+  bindBackupBanner(main, s);
   bindTips(main);
   const q = $("q");
   if (q) q.oninput = () => { state.query = q.value; renderGroupsOnly(); };
 }
+
+function modeTabsHtml(busy) {
+  if (!state.st || !state.st.pushEnabled) return "";
+  return `<div class="mode-tabs"><button class="mode-tab ${state.mode === "pull" ? "on" : ""}" data-mode="pull" ${busy ? "disabled" : ""}>${esc(t("modePull"))}</button><button class="mode-tab ${state.mode === "push" ? "on" : ""}" data-mode="push" ${busy ? "disabled" : ""}>${esc(t("modePush"))}</button></div>`;
+}
+function backupBannerHtml(s, busy, inPush) {
+  const b = (state.pushPlan && state.pushPlan.ServerId === s.Id && state.pushPlan.LatestBackup) || s.LatestBackup;
+  if (!b || !b.Mutated) return "";
+  if (!b.Completed) {
+    const stepLbl = b.FailedStep ? t(b.FailedStep === "start" ? "pStartServer" : (PHASE_KEY[b.FailedStep] || "pStart")) : "—";
+    return `<div class="backup-banner"><div class="bb-body"><b>${esc(t("backupFailTitle"))}</b><span>${esc(t("backupFailText", { t: fmtTime(b.Created), slot: b.TargetSlot, step: stepLbl }))}</span></div><div class="bb-acts"><button class="btn primary small" id="btnBackupRestore" data-bid="${esc(b.Id)}" ${busy ? "disabled" : ""}>${esc(t("backupRestoreBtn"))}</button><button class="btn ghost small" id="btnBackupOpen" data-dir="${esc(b.Dir)}">${esc(t("backupOpenDir"))}</button></div></div>`;
+  }
+  if (inPush && !b.Restored) {
+    return `<div class="restore-row"><button class="linkish" id="btnBackupRestore" data-bid="${esc(b.Id)}" ${busy ? "disabled" : ""}>${esc(t("backupRollbackLink", { t: fmtTime(b.Created) }))}</button> · <button class="linkish" id="btnBackupOpen" data-dir="${esc(b.Dir)}">${esc(t("backupOpenDir"))}</button></div>`;
+  }
+  return "";
+}
+function bindBackupBanner(root, s) {
+  const rb = $("btnBackupRestore");
+  if (rb) rb.onclick = async () => {
+    const b = (state.pushPlan && state.pushPlan.ServerId === s.Id && state.pushPlan.LatestBackup) || s.LatestBackup;
+    if (!b || !confirm(t("backupRestoreConfirm", { t: fmtTime(b.Created) }))) return;
+    try { await api("/api/push/restore", { id: s.Id, backupId: rb.dataset.bid }); pollJob(); } catch (e) { toast(e.message, true); }
+  };
+  const ob = $("btnBackupOpen");
+  if (ob) ob.onclick = () => api("/api/open", { path: ob.dataset.dir }).catch(e => toast(e.message, true));
+}
+function bindModeTabs(root) {
+  root.querySelectorAll(".mode-tab").forEach(b => b.onclick = async () => {
+    const m = b.dataset.mode;
+    if (m === state.mode) return;
+    state.mode = m;
+    if (m === "push" && !state.savegamesLoaded) await ensureSavegamesLoaded();
+    renderMain();
+  });
+}
+
+async function ensureSavegamesLoaded() {
+  try {
+    const r = await api("/api/savegames");
+    state.savegames = r.savegames || [];
+    state.savegamesDocsDir = r.docsDir || "";
+    state.savegamesLoaded = true;
+    if (!state.savegamePath && state.savegames.length) {
+      state.savegamePath = state.savegames[0].Path;
+      if (!state.targetSlot && state.savegames[0].SlotNumber >= 1 && state.savegames[0].SlotNumber <= 20)
+        state.targetSlot = state.savegames[0].SlotNumber;
+    }
+  } catch (e) { toast(e.message, true); }
+}
+
+function pushCounts(plan) {
+  const c = {};
+  if (!plan) return c;
+  for (const r of plan.Rows) c[r.Status] = (c[r.Status] || 0) + 1;
+  return c;
+}
+
+function currentSavegame() {
+  if (!state.savegamePath) return null;
+  return state.savegames.find(x => x.Path.toLowerCase() === state.savegamePath.toLowerCase()) || null;
+}
+
+function renderPushMain(main, s, busy) {
+  const p = state.pushPlan;
+  const c = pushCounts(p);
+  const sg = currentSavegame();
+  const hasLogin = !!s.Username;
+  const effectiveSlot = state.targetSlot || (p && p.TargetSlot) || (sg && sg.SlotNumber >= 1 && sg.SlotNumber <= 20 ? sg.SlotNumber : 1);
+  if (!state.targetSlot && effectiveSlot) state.targetSlot = effectiveSlot;
+
+  const lb = (p && p.LatestBackup) || s.LatestBackup;
+  const hasPendingRestore = !!(lb && lb.Mutated && !lb.Completed);
+  const dlcActivate = p ? p.Rows.filter(r => r.Status === "dlc_ok" && !r.ServerActive).length : 0;
+  const modsChange = (c.upload || 0) + (c.replace || 0) + (c.activate || 0) + dlcActivate + (c.deactivate || 0);
+  const pending = modsChange + (state.pushOpts.uploadSavegame ? 1 : 0);
+  const blocked = hasPendingRestore || !hasLogin || !!(c.missing) || !!(c.mismatch) || (p && ((!p.CanManageMods && ((c.upload || 0) + (c.replace || 0) > 0)) || (state.pushOpts.uploadSavegame && !p.CanManageSavegames)));
+
+  const meta = [
+    `<span class="pill mono">${svg(13, P.globe)}<span>${esc(hostOf(s.Url))}</span></span>`
+  ];
+  if (p) {
+    meta.push(`<span class="pill">${svg(13, P.shield)}<span>${esc(p.ServerOnline ? t("active") : "Offline")}</span></span>`);
+    if (p.Savegame && p.Savegame.MapTitle) meta.push(`<span class="pill">${svg(13, P.map)}<span>${esc(t("mapPill", { m: p.Savegame.MapTitle }))}</span></span>`);
+    meta.push(`<span class="pill">${svg(13, P.clock)}<span>${esc(t("lastCheck", { t: fmtTime(p.Created) }))}</span></span>`);
+  }
+
+  const sgOptions = state.savegames.length
+    ? state.savegames.map(x => `<option value="${esc(x.Path)}" ${x.Path.toLowerCase() === (state.savegamePath || "").toLowerCase() ? "selected" : ""}>${esc(x.FolderName)} — ${esc(x.Name)}${x.MapTitle ? " (" + esc(x.MapTitle) + ")" : ""}</option>`).join("")
+    : `<option value="">${esc(t("pushNoSaves"))}</option>`;
+
+  const slotList = (p && p.ServerSlots && p.ServerSlots.length) ? p.ServerSlots : Array.from({ length: 20 }, (_, i) => ({ Slot: i + 1, Occupied: false, IsRunning: false }));
+  const slotOptions = slotList.map(sl => {
+    let lbl = sl.Occupied && sl.Name ? t("pushSlotOccupied", { n: sl.Slot, name: sl.Name }) : t("pushSlotLabel", { n: sl.Slot });
+    if (sl.IsRunning) lbl += t("pushSlotRunning");
+    else if (p && p.ServerActiveSlot === sl.Slot) lbl += t("pushSlotActive");
+    return `<option value="${sl.Slot}" ${sl.Slot === effectiveSlot ? "selected" : ""}>${esc(lbl)}</option>`;
+  }).join("");
+
+  const sgMeta = sg ? t("pushSaveMeta", { m: sg.MapTitle || sg.MapId || "—", n: fmt(sg.ModCount || 0), s: fmtBytes(sg.TotalBytes || 0), f: fmt(sg.FileCount || 0) }) : "";
+
+  let html = `<section class="hero"><div class="hero-inner"><div style="min-width:0">
+      <div class="eyebrow-row"><div class="eyebrow">${esc(t("serverEyebrow"))}${p && p.ServerOnline ? `<span class="badge-live">${esc(t("active"))}</span>` : ""}</div>${modeTabsHtml(busy)}</div>
+      <div class="title-row"><h2>${esc(s.Name)}</h2><button class="icon-btn" id="btnEdit" title="${esc(t("editServer"))}" ${busy ? "disabled" : ""}>${svg(16, P.edit, 2.2)}</button></div>
+      <div class="hero-meta">${meta.join("")}</div></div>
+      ${p && p.Savegame ? `<div class="hero-stat"><div class="num">${fmt(p.Savegame.ModCount)}</div><div class="lbl">${esc(t("pushModsInSave"))}</div><div class="sub">${esc(c.missing ? tn("pushAlertMissing", c.missing) : c.mismatch ? tn("pushAlertMismatch", c.mismatch) : pending > 0 ? tn("toDo", pending) : t("allGood"))}</div></div>` : ""}
+    </div>
+    <div class="push-bar">
+      <div class="push-grid">
+        <div class="push-field"><label>${esc(t("pushSavegame"))}</label><div class="input-row"><select id="pushSgSel" ${busy ? "disabled" : ""}>${sgOptions}</select><button class="btn" id="pushSgPick" ${busy ? "disabled" : ""}>${esc(t("pushPickSave"))}</button></div></div>
+        <div class="push-field"><label>${esc(t("pushTargetSlot"))}</label><select id="pushSlotSel" ${busy ? "disabled" : ""}>${slotOptions}</select></div>
+      </div>
+      ${sgMeta ? `<div class="push-meta">${esc(sgMeta)}</div>` : ""}
+      <div class="push-opts">
+        <label><input type="checkbox" id="optSave" ${state.pushOpts.uploadSavegame ? "checked" : ""} ${busy ? "disabled" : ""}><span>${esc(t("pushOptSave"))}</span></label>
+        <label><input type="checkbox" id="optStart" ${state.pushOpts.startAfter ? "checked" : ""} ${busy ? "disabled" : ""}><span>${esc(t("pushOptStart"))}</span></label>
+      </div>
+    </div>
+    ${pushFlowHtml(p, c, pending, blocked, busy, hasLogin, !!sg, hasPendingRestore)}${backupBannerHtml(s, busy, true)}`;
+
+  if (p && p.Rows.length) {
+    const present = PUSH_GROUPS.filter(g => c[g.key]);
+    const segs = present.map(g => `<div class="seg" data-g="${g.key}" style="flex:${c[g.key]};background:${g.color}" data-tip="${esc(t(g.label))}: ${fmt(c[g.key])}"></div>`).join("");
+    const legend = present.map(g => `<button data-g="${g.key}"><span class="sw" style="background:${g.color}"></span>${esc(t(g.label))} <b>${fmt(c[g.key])}</b></button>`).join("");
+    html += `<div class="compo"><div class="bar">${segs}</div><div class="legend">${legend}</div></div>`;
+  }
+  html += `</section>`;
+
+  if (p) {
+    const chips = [`<button class="chip ${state.pushFilter === "all" ? "on" : ""}" data-f="all">${esc(t("all"))} <span class="n">${fmt(p.Rows.length)}</span></button>`]
+      .concat(PUSH_GROUPS.filter(g => c[g.key]).map(g => `<button class="chip ${state.pushFilter === g.key ? "on" : ""}" data-f="${g.key}"><span class="dot" style="background:${g.color}"></span>${esc(t(g.label))} <span class="n">${fmt(c[g.key])}</span></button>`));
+    html += `<div class="toolbar"><div class="chips">${chips.join("")}</div><label class="search"><span style="color:var(--muted);display:flex">${svg(15, P.search, 2.2)}</span><input id="pushQ" placeholder="${esc(t("search"))}" value="${esc(state.pushQuery)}"></label></div>`;
+  }
+
+  html += `<div class="content">`;
+  if (!hasLogin) html += alertHtml("warn", t("pushAlertLogin"), t("pushAlertLoginText"));
+  if (sg && sg.SubfolderCount > 0) html += alertHtml("info", tn("pushAlertSubfolders", sg.SubfolderCount), t("pushAlertSubfoldersText"));
+  if (p) {
+    if (p.ServerOnline) html += alertHtml("info", t("pushAlertOnline"), t("pushAlertOnlineText"));
+    if (!p.CanManageMods) html += alertHtml("warn", t("pushAlertNoModRights"), t("pushAlertNoModRightsText"));
+    if (!p.CanManageSavegames && state.pushOpts.uploadSavegame) html += alertHtml("warn", t("pushAlertNoSaveRights"), t("pushAlertNoSaveRightsText"));
+    if (!p.CanControlServer) html += alertHtml("warn", t("pushAlertNoCtrlRights"), t("pushAlertNoCtrlRightsText"));
+    if (c.missing) html += alertHtml("err", tn("pushAlertMissing", c.missing), t("pushAlertMissingText"));
+    if (c.mismatch) html += alertHtml("err", tn("pushAlertMismatch", c.mismatch), t("pushAlertMismatchText"));
+    if (c.dlc_missing) html += alertHtml("warn", tn("pushAlertDlc", c.dlc_missing), t("pushAlertDlcText"));
+    if (c.no_mp) html += alertHtml("info", tn("pushAlertNoMp", c.no_mp), t("pushAlertNoMpText"));
+    html += pushGroupsHtml(p);
+  } else {
+    html += `<div class="empty" style="padding-top:60px"><div class="big">${svg(34, P.check)}</div><h3>${esc(t("pushNotChecked"))}</h3><p>${esc(t("pushNotCheckedText"))}</p></div>`;
+  }
+  html += `</div>`;
+  main.innerHTML = html;
+
+  $("btnEdit").onclick = () => openServerModal(s);
+  const sel = $("pushSgSel");
+  if (sel) sel.onchange = () => {
+    state.savegamePath = sel.value;
+    state.pushPlan = null;
+    const picked = currentSavegame();
+    if (picked && picked.SlotNumber >= 1 && picked.SlotNumber <= 20) state.targetSlot = picked.SlotNumber;
+    renderMain();
+  };
+  $("pushSgPick").onclick = pickSavegameFolder;
+  $("pushSlotSel").onchange = e => { state.targetSlot = Number(e.target.value) || 1; };
+  $("optSave").onchange = e => { state.pushOpts.uploadSavegame = e.target.checked; renderMain(); };
+  $("optStart").onchange = e => { state.pushOpts.startAfter = e.target.checked; };
+  const pBtn = $("pushFlowBtn");
+  if (pBtn) pBtn.onclick = () => (pBtn.dataset.a === "check" ? startPushCheck() : openPushModal());
+  const pRecheck = $("pushRecheckBtn");
+  if (pRecheck) pRecheck.onclick = startPushCheck;
+  main.querySelectorAll(".chip").forEach(b => b.onclick = () => { state.pushFilter = b.dataset.f; renderMain(); });
+  main.querySelectorAll(".seg, .legend button").forEach(b => b.onclick = () => { state.pushFilter = b.dataset.g; renderMain(); });
+  const pq = $("pushQ");
+  if (pq) pq.oninput = () => { state.pushQuery = pq.value; renderPushGroupsOnly(); };
+  bindModeTabs(main);
+  bindBackupBanner(main, s);
+  bindTips(main);
+}
+
+function pushFlowHtml(p, c, pending, blocked, busy, hasLogin, hasSg, hasPendingRestore) {
+  let step, action, label, hint, disabled = busy;
+  if (hasPendingRestore) { step = 1; action = "check"; label = t("pushDoCheck"); hint = t("pushH1PendingRestore"); disabled = true; }
+  else if (!p) { step = 1; action = "check"; label = t("pushDoCheck"); hint = t(hasLogin ? "pushH1" : "pushAlertLoginText"); if (!hasLogin || !hasSg) disabled = true; }
+  else if (blocked) { step = 1; action = "check"; label = t("pushDoCheck"); hint = t("pushH1Blocked"); if (!hasLogin || !hasSg) disabled = true; }
+  else if (pending > 0) { step = 2; action = "apply"; label = t("pushDoApply"); hint = t("pushH2"); }
+  else { step = 3; action = "check"; label = t("doRecheck"); hint = t("pushH3"); }
+  const icons = { check: P.check, apply: P.sync };
+  const steps = [1, 2, 3].map(n => {
+    const cls = n < step ? "done" : n === step ? "now" : "";
+    const mark = n < step ? svg(13, '<path d="m5 12 5 5 9-10"/>', 3) : n;
+    return `${n > 1 ? `<span class="fline ${n <= step ? "done" : ""}"></span>` : ""}<span class="fstep ${cls}"><b>${mark}</b>${esc(t("pushStep" + n))}</span>`;
+  }).join("");
+  const badge = action === "apply" && pending ? `<span class="badge">${fmt(pending)}</span>` : "";
+  const extraRecheck = p && step === 2 ? `<button class="btn" id="pushRecheckBtn" ${busy ? "disabled" : ""}>${svg(15, P.check, 2.2)}${esc(t("doRecheck"))}</button>` : "";
+  const btn = `<button class="btn primary big" id="pushFlowBtn" data-a="${action}" ${disabled ? "disabled" : ""}>${svg(16, icons[action], 2.3)}${esc(label)}${badge}</button>`;
+  return `<div class="flow"><div class="flow-steps">${steps}</div><div class="flow-act"><span class="hint">${esc(hint)}</span>${extraRecheck}${btn}</div></div>`;
+}
+
+function pushRowMatches(r) {
+  if (state.pushFilter !== "all" && r.Status !== state.pushFilter) return false;
+  const q = state.pushQuery.trim().toLowerCase();
+  if (!q) return true;
+  return (r.Title || "").toLowerCase().includes(q) || (r.FileName || "").toLowerCase().includes(q) || (r.ModName || "").toLowerCase().includes(q);
+}
+
+function pushGroupsHtml(plan) {
+  let out = `<div id="pushGroupsWrap">`;
+  for (const g of PUSH_GROUPS) {
+    const rows = plan.Rows.filter(r => r.Status === g.key && pushRowMatches(r)).sort((a, b) => (Number(!!b.IsMap) - Number(!!a.IsMap)) || (a.Title || "").localeCompare(b.Title || "", LOCALES[LANG]));
+    if (!rows.length) continue;
+    const bytes = rows.reduce((a, r) => a + Math.max(0, r.LocalBytes >= 0 ? r.LocalBytes : r.ServerBytes), 0);
+    out += `<section class="group ${g.compact ? "compact" : ""}"><div class="group-head"><div class="group-title"><span class="sw" style="background:${g.color}"></span><h3>${esc(t(g.label))}</h3><span class="count">${fmt(rows.length)}</span></div><p class="group-desc">${esc(t(g.desc, { size: fmtBytes(bytes) }))}</p></div>
+      <div class="grid">${rows.map(r => pushCardHtml(r, g)).join("")}</div></section>`;
+  }
+  return out + `</div>`;
+}
+
+function renderPushGroupsOnly() {
+  const wrap = $("pushGroupsWrap");
+  if (wrap && state.pushPlan) { wrap.outerHTML = pushGroupsHtml(state.pushPlan); bindTips($("main")); }
+}
+
+function pushCardHtml(r, g) {
+  const fallback = mono(r.Title || r.ModName);
+  const ico = r.HasIcon
+    ? `<div class="ico"><img loading="lazy" src="/icon?id=${encodeURIComponent(state.sel)}&i=${r.I}&mode=push&t=${token}&v=${encodeURIComponent(state.pushPlan.Created)}" alt="" onerror="this.parentNode.textContent='${fallback}'"></div>`
+    : `<div class="ico">${fallback}</div>`;
+  const tags = [];
+  if (r.IsMap) tags.push(`<span class="tag good">${esc(t("tMap"))}</span>`);
+  if (r.IsDlc) tags.push(`<span class="tag">${esc(t("tDlc"))}</span>`);
+  if (r.Required) tags.push(`<span class="tag warn">${esc(t("tRequired"))}</span>`);
+  if (r.LocalVersion) tags.push(`<span class="tag">v${esc(r.LocalVersion)}</span>`);
+  else if (r.SaveVersion) tags.push(`<span class="tag">${esc(t("tSaveVer", { v: r.SaveVersion }))}</span>`);
+  if (r.ServerVersion && r.ServerVersion !== r.LocalVersion) tags.push(`<span class="tag warn">${esc(t("tSrvVer", { v: r.ServerVersion }))}</span>`);
+  const sz = r.LocalBytes > 0 ? r.LocalBytes : r.ServerBytes;
+  if (sz > 0) tags.push(`<span class="tag">${esc(fmtBytes(sz))}</span>`);
+  return `<article class="card"><span class="stripe" style="background:${g.color}"></span>${ico}<div class="card-body"><div class="card-title">${esc(r.Title || r.ModName)}</div><div class="card-name" title="${esc(r.FileName)}">${esc(r.FileName)}</div><div class="tags">${tags.join("")}</div></div></article>`;
+}
+
+async function pickSavegameFolder() {
+  try {
+    const r = await api("/api/pick", { title: t("pushSavegame"), start: state.savegamePath || state.savegamesDocsDir });
+    if (!r.path) return;
+    const sg = await api("/api/savegame/inspect", { path: r.path });
+    const existing = state.savegames.findIndex(x => x.Path.toLowerCase() === sg.Path.toLowerCase());
+    if (existing >= 0) state.savegames[existing] = sg;
+    else state.savegames.unshift(sg);
+    state.savegamePath = sg.Path;
+    state.pushPlan = null;
+    if (sg.SlotNumber >= 1 && sg.SlotNumber <= 20) state.targetSlot = sg.SlotNumber;
+    renderMain();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function startPushCheck() {
+  if (!state.sel || !state.savegamePath) return;
+  try {
+    await api("/api/push/check", { id: state.sel, savegamePath: state.savegamePath, targetSlot: state.targetSlot || 0 });
+    pollJob();
+  } catch (e) { toast(e.message, true); }
+}
+
+function openPushModal() {
+  const p = state.pushPlan;
+  const s = currentServer();
+  if (!p || !s) return;
+  const c = pushCounts(p);
+  const slot = state.targetSlot || p.TargetSlot || 1;
+  const slotInfo = (p.ServerSlots || []).find(x => x.Slot === slot);
+  const sumBytes = st => p.Rows.filter(r => r.Status === st).reduce((a, r) => a + Math.max(0, r.LocalBytes), 0);
+  const line = (color, label, sub, val) => `<div class="sumrow"><span class="sw" style="background:${color}"></span><div>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ""}</div><b>${val}</b></div>`;
+  let body = `<div class="sumlist">`;
+  body += line("var(--s-activate)", t("pushSumBackup"), t("pushSumBackupSub"), "✓");
+  if (p.ServerOnline) body += line("var(--s-replace)", t("pushSumStop"), s.Name, "1");
+  if (c.upload) body += line("var(--s-upload)", t("pushSumUpload"), fmtBytes(sumBytes("upload")), fmt(c.upload));
+  if (c.replace) body += line("var(--s-replace)", t("pushSumReplace"), fmtBytes(sumBytes("replace")), fmt(c.replace));
+  const actCount = (c.activate || 0) + p.Rows.filter(r => r.Status === "dlc_ok" && !r.ServerActive).length;
+  if (actCount) body += line("var(--s-activate)", t("pushSumActivate"), "", fmt(actCount));
+  if (c.deactivate) body += line("var(--s-deactivate)", t("pushSumDeactivate"), "", fmt(c.deactivate));
+  if (c.no_mp) body += line("var(--s-nodl)", t("pushSumSkipNoMp"), "", fmt(c.no_mp));
+  if (state.pushOpts.uploadSavegame) body += line("var(--s-upload)", t("pushSumSave"), t("pushSumSaveSub", { n: p.Savegame.Name, slot }), fmtBytes(p.Savegame.TotalBytes || 0));
+  if (state.pushOpts.startAfter) body += line("var(--s-activate)", t("pushSumStart"), s.Name, "1");
+  body += `</div>`;
+  if (c.dlc_missing && state.pushOpts.startAfter) body += `<div class="alert warn" style="margin:14px 0 0">${ALERT_ICON.warn}<div><span>${esc(t("pushDlcMissingNoStart"))}</span></div></div>`;
+
+  const needStop = !!p.ServerOnline;
+  const needOverwrite = !!(state.pushOpts.uploadSavegame && slotInfo && slotInfo.Occupied);
+  if (needStop) body += `<label class="check-line"><input type="checkbox" class="push-chk"><span>${esc(t("pushConfirmStop"))}</span></label>`;
+  if (needOverwrite) body += `<label class="check-line"><input type="checkbox" class="push-chk"><span>${esc(t("pushConfirmOverwrite", { slot, name: slotInfo.Name || ("Savegame " + slot) }))}</span></label>`;
+
+  $("pushSub").textContent = t("pushModalSub", { s: s.Name, slot });
+  $("pushBody").innerHTML = body;
+  const checks = [...$("pushBody").querySelectorAll(".push-chk")];
+  const updateOk = () => { $("pushGo").disabled = checks.some(cb => !cb.checked); };
+  checks.forEach(cb => cb.onchange = updateOk);
+  updateOk();
+  showModal("pushModal");
+}
+$("pushGo").onclick = async () => {
+  closeModal();
+  try {
+    await api("/api/push/apply", {
+      id: state.sel,
+      uploadSavegame: !!state.pushOpts.uploadSavegame,
+      targetSlot: state.targetSlot || 0,
+      stopIfRunning: true,
+      startAfter: !!state.pushOpts.startAfter
+    });
+    pollJob();
+  } catch (e) { toast(e.message, true); }
+};
 
 function missingDlcs(plan) { return plan && plan.Dlcs ? plan.Dlcs.filter(d => d.Installed === false) : []; }
 function restoreHtml(s, busy) {
@@ -1058,15 +1619,25 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal()
 async function loadState() {
   state.st = await api("/api/state");
   state.gameRunning = state.st.gameRunning;
+  if (!state.st.pushEnabled) state.mode = "pull";
   const has = id => id && state.st.servers.some(s => s.Id === id);
   if (!has(state.sel)) state.sel = has(state.st.lastServer) ? state.st.lastServer : state.st.servers.length ? state.st.servers[0].Id : null;
 }
 
 async function loadPlan() {
   state.plan = null;
+  state.pushPlan = null;
   if (!state.sel) return;
   const p = await api("/api/plan?id=" + encodeURIComponent(state.sel));
   state.plan = p.none ? null : p;
+  try {
+    const pp = await api("/api/push/plan?id=" + encodeURIComponent(state.sel));
+    state.pushPlan = pp.none ? null : pp;
+    if (state.pushPlan && state.pushPlan.Savegame && !state.savegamePath) {
+      state.savegamePath = state.pushPlan.Savegame.Path;
+      state.targetSlot = state.pushPlan.TargetSlot || state.targetSlot;
+    }
+  } catch {}
 }
 
 async function refresh() {
@@ -1081,11 +1652,13 @@ async function selectServer(id) {
   api("/api/select", { id }).catch(() => {});
   state.filter = "all";
   state.query = "";
+  state.pushFilter = "all";
+  state.pushQuery = "";
   try { await loadPlan(); } catch (e) { toast(e.message, true); }
   renderRail();
   renderMain();
   $("main").scrollTop = 0;
-  autoCheck();
+  if (state.mode === "pull") autoCheck();
 }
 
 function autoCheck() {
@@ -1165,6 +1738,20 @@ function openLibModal() {
 $("libChange").onclick = openLibModal;
 $("libOpen").onclick = () => api("/api/open", { path: state.st.library }).catch(e => toast(e.message, true));
 $("openSettings").onclick = async () => { try { await loadState(); renderRail(); } catch {} loadBrowsers(); showModal("setModal"); };
+$("pushEnabledChk").onchange = async () => {
+  const chk = $("pushEnabledChk");
+  const next = chk.checked;
+  if (next && !confirm(t("pushEnableConfirm"))) { chk.checked = false; return; }
+  try {
+    state.st = await api("/api/settings/push", { enabled: next });
+    if (!next) state.mode = "pull";
+    renderRail();
+    renderMain();
+  } catch (e) {
+    chk.checked = !next;
+    toast(e.message, true);
+  }
+};
 $("argsInput").onkeydown = e => { if (e.key === "Enter") $("argsSave").click(); };
 $("argsSave").onclick = async () => {
   try { state.st = await api("/api/settings/launchargs", { args: $("argsInput").value }); $("argsInput").value = state.st.launchArgs || ""; toast(t("argsSaved"), "ok"); } catch (e) { toast(e.message, true); }
@@ -1304,10 +1891,13 @@ function speedText(j) {
 }
 
 function renderJob(j) {
-  $("jobTitle").textContent = t(j.Kind === "apply" ? "jApply" : j.Kind === "verify" ? "jVerify" : "jCheck");
-  $("jobPhase").textContent = j.Cancel ? t("stopping") : t(PHASE_KEY[j.Phase] || "pStart");
+  const titleMap = { apply: "jApply", verify: "jVerify", pushcheck: "jPushCheck", pushapply: "jPushApply", pushrestore: "jPushRestore" };
+  $("jobTitle").textContent = t(titleMap[j.Kind] || "jCheck");
+  const isPush = j.Kind === "pushapply" || j.Kind === "pushrestore";
+  const phaseKey = (isPush && j.Phase === "start") ? "pStartServer" : (PHASE_KEY[j.Phase] || "pStart");
+  $("jobPhase").textContent = j.Cancel ? t("stopping") : t(phaseKey);
   const bar = $("jobBar");
-  const useBytes = (j.Phase === "download" || j.Phase === "verify") && j.BytesTotal > 0;
+  const useBytes = (j.Phase === "download" || j.Phase === "verify" || j.Phase === "backup" || j.Phase === "upload" || j.Phase === "savegame") && j.BytesTotal > 0;
   let pct = null;
   if (useBytes) pct = Math.min(100, j.BytesDone * 100 / j.BytesTotal);
   else if (j.Total > 1) pct = Math.min(100, j.Done * 100 / j.Total);
@@ -1317,9 +1907,9 @@ function renderJob(j) {
   const sp = useBytes ? speedText(j) : "";
   $("jobBytes").textContent = useBytes ? fmtBytes(j.BytesDone) + " / " + fmtBytes(j.BytesTotal) + (sp ? " · " + sp : "") : "";
   $("jobCur").textContent = j.Current || "";
-  const order = j.Kind === "apply" ? PHASES.apply : (PHASES[j.Kind] || []);
+  const order = PHASES[j.Kind] || [];
   const idx = order.indexOf(j.Phase);
-  $("jobPhases").innerHTML = order.map((p, i) => `<span class="phase ${i === idx ? "on" : i < idx ? "done" : ""}">${esc(t(PHASE_KEY[p]))}</span>`).join("");
+  $("jobPhases").innerHTML = order.map((p, i) => `<span class="phase ${i === idx ? "on" : i < idx ? "done" : ""}">${esc(t((isPush && p === "start") ? "pStartServer" : PHASE_KEY[p]))}</span>`).join("");
   $("jobCancel").disabled = !!j.Cancel;
 }
 
@@ -1349,6 +1939,9 @@ async function pollJob() {
   if (!j) return;
   if (j.ErrorCode) toast(tErr(j.ErrorCode, j.ErrorArg), j.ErrorCode === "cancelled" ? undefined : true);
   else if (j.Kind === "apply") toast(j.Compared ? t("doneStats", { c: fmt(j.Compared), i: fmt(j.Identical), s: fmt(j.Saved), b: fmtBytes(j.SavedBytes) }) : t("doneStatsNone"), "ok");
+  else if (j.Kind === "pushapply") toast(t("donePushApply"), "ok");
+  else if (j.Kind === "pushrestore") toast(t("donePushRestore"), "ok");
+  else if (j.Kind === "pushcheck") toast(t("donePushCheck"), "ok");
   else if (!quiet) toast(t("doneCheck"), "ok");
 }
 $("jobCancel").onclick = () => api("/api/job/cancel", {}).catch(() => {});
@@ -1381,7 +1974,7 @@ async function ping() {
     if (r.version && r.version !== state.version) { state.version = r.version; $("appVer").textContent = "(" + r.version + ")"; renderAbout(); }
     $("updBox").hidden = !r.update;
     if (r.update) $("updText").textContent = t("updText", { v: r.update, c: r.version });
-    if (r.stale && r.stale.includes(state.sel) && !state.polling && !state.updating && !document.querySelector(".modal.show")) {
+    if (r.stale && r.stale.includes(state.sel) && state.mode === "pull" && !state.polling && !state.updating && !document.querySelector(".modal.show")) {
       toast(t("folderChanged"));
       startCheck(false);
     }

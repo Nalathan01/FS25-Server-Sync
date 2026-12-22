@@ -73,12 +73,17 @@ internal static class ServerPage
         }
     }
 
-    private static bool IsLoginPage(string html)
+    internal static bool HasLogin(string url)
+    {
+        return LoginFor(url) != null;
+    }
+
+    internal static bool IsLoginPage(string html)
     {
         return Regex.IsMatch(html, "<title>[^<]*Login", RegexOptions.IgnoreCase) || html.IndexOf("name=\"password\"", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
-    private static string GetText(string url)
+    internal static string GetText(string url)
     {
         HttpWebRequest req = Request(url, 30000);
         using (HttpWebResponse res = (HttpWebResponse)req.GetResponse())
@@ -88,7 +93,32 @@ internal static class ServerPage
         }
     }
 
-    private static bool DoLogin(string baseUrl)
+    internal static string GetAuthPage(string baseUrl, string relativeUrl)
+    {
+        string html;
+        try
+        {
+            html = GetText(baseUrl + relativeUrl);
+            if (IsLoginPage(html))
+            {
+                if (!HasLogin(baseUrl)) throw new AppError("adminLoginRequired", null);
+                if (!DoLogin(baseUrl)) throw new AppError("loginFailed", null);
+                html = GetText(baseUrl + relativeUrl);
+                if (IsLoginPage(html)) throw new AppError("loginFailed", null);
+            }
+        }
+        catch (AppError)
+        {
+            throw;
+        }
+        catch (WebException ex)
+        {
+            throw new AppError("serverUnreachable", ex.Message);
+        }
+        return html;
+    }
+
+    internal static bool DoLogin(string baseUrl)
     {
         Login l = LoginFor(baseUrl);
         if (l == null) return false;
@@ -117,7 +147,7 @@ internal static class ServerPage
         DoLogin(u.GetLeftPart(UriPartial.Authority) + "/");
     }
 
-    private static HttpWebRequest Request(string url, int timeoutMs)
+    internal static HttpWebRequest Request(string url, int timeoutMs)
     {
         HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
         Login l = LoginFor(url);
@@ -152,6 +182,17 @@ internal static class ServerPage
         return Fetch(baseUrl, out canManage, out dlcs);
     }
 
+    public static string NormalizeDlcName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "";
+        string s = name.Trim();
+        if (s.EndsWith(".dlc", StringComparison.OrdinalIgnoreCase))
+            s = s.Substring(0, s.Length - 4);
+        if (s.StartsWith("pdlc_", StringComparison.OrdinalIgnoreCase))
+            s = s.Substring(5);
+        return s.Trim();
+    }
+
     public static List<ServerMod> ParseDlcs(string html)
     {
         List<ServerMod> result = new List<ServerMod>();
@@ -167,12 +208,24 @@ internal static class ServerPage
             m.Title = TitleAttr(b, "Name") ?? Cell(b, "Name") ?? m.ModName;
             m.Version = TitleAttr(b, "Version") ?? Cell(b, "Version");
             m.Active = IsYes(Cell(b, "Active"));
+            Match idx = Regex.Match(b, @"mod_index=(\d+)");
+            if (idx.Success) m.Index = int.Parse(idx.Groups[1].Value);
             result.Add(m);
         }
         return result;
     }
 
     public static List<ServerMod> Fetch(string baseUrl, out bool canManage, out List<ServerMod> dlcs)
+    {
+        return FetchInternal(baseUrl, false, out canManage, out dlcs);
+    }
+
+    public static List<ServerMod> FetchAllowEmpty(string baseUrl, out bool canManage, out List<ServerMod> dlcs)
+    {
+        return FetchInternal(baseUrl, true, out canManage, out dlcs);
+    }
+
+    private static List<ServerMod> FetchInternal(string baseUrl, bool allowEmpty, out bool canManage, out List<ServerMod> dlcs)
     {
         canManage = false;
         dlcs = new List<ServerMod>();
@@ -198,7 +251,7 @@ internal static class ServerPage
         if (mods.Count == 0)
         {
             if (IsLoginPage(html)) throw new AppError(LoginFor(baseUrl) != null ? "loginFailed" : "modsPageLocked", null);
-            throw new AppError("noModsFound", null);
+            if (!allowEmpty) throw new AppError("noModsFound", null);
         }
         return mods;
     }
@@ -313,7 +366,7 @@ internal static class ServerPage
         catch (WebException) { }
     }
 
-    private static string ConfigValue(string html, string label)
+    internal static string ConfigValue(string html, string label)
     {
         Match m = Regex.Match(html, "column-label\">" + Regex.Escape(label) + "</div>\\s*<div class=\"medium-9 columns\">([^<]+)</div>");
         if (!m.Success) return null;

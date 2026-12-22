@@ -23,6 +23,7 @@ internal sealed class ZipInfo
     public string Version;
     public string IconFilename;
     public bool IsMap;
+    public bool MultiplayerSupported = true;
 }
 
 internal sealed class PlanRow
@@ -185,6 +186,8 @@ internal static partial class Sync
                     XmlNode v = doc.SelectSingleNode("/modDesc/version");
                     XmlNode ic = doc.SelectSingleNode("/modDesc/iconFilename");
                     info.IsMap = doc.SelectSingleNode("/modDesc/maps/map") != null;
+                    XmlElement mp = doc.SelectSingleNode("/modDesc/multiplayer") as XmlElement;
+                    info.MultiplayerSupported = mp != null && string.Equals(mp.GetAttribute("supported"), "true", StringComparison.OrdinalIgnoreCase);
                     if (v != null) info.Version = v.InnerText.Trim();
                     if (ic != null) info.IconFilename = ic.InnerText.Trim();
                 }

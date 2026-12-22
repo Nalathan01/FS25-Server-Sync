@@ -15,6 +15,7 @@ internal sealed class SyncServer
     private readonly string token = Guid.NewGuid().ToString("N");
     private readonly string uiLang = AppEnv.UiLanguage();
     private readonly Dictionary<string, Plan> plans = new Dictionary<string, Plan>();
+    private readonly Dictionary<string, PushPlan> pushPlans = new Dictionary<string, PushPlan>();
     private readonly Dictionary<string, string> stamps = new Dictionary<string, string>();
     private Config cfg;
     private Job job;
@@ -50,7 +51,7 @@ internal sealed class SyncServer
             Task<HttpListenerContext> task = listener.GetContextAsync();
             while (!task.Wait(1000))
             {
-                bool busy = job != null && !job.Finished && !(job.Cancel && (job.Kind == "check" || job.Kind == "verify"));
+                bool busy = job != null && !job.Finished && !(job.Cancel && (job.Kind == "check" || job.Kind == "verify" || job.Kind == "pushcheck"));
                 if (busy) continue;
                 if (window != null && window.HasExited)
                 {
@@ -222,8 +223,49 @@ internal sealed class SyncServer
                 ServerEntry s = cfg.Find(id);
                 lock (Config.Sync) cfg.Servers.Remove(s);
                 plans.Remove(id);
+                pushPlans.Remove(id);
                 cfg.Save();
                 SendJson(ctx, 200, State());
+            }
+            else if (path == "/api/savegames")
+            {
+                List<object> list = new List<object>();
+                foreach (SavegameInfo sg in Savegame.ListLocal()) list.Add(SavegameJson(sg));
+                Dictionary<string, object> r = Obj("savegames", list);
+                r["docsDir"] = AppEnv.GameDocumentsDir;
+                SendJson(ctx, 200, r);
+            }
+            else if (path == "/api/savegame/inspect")
+            {
+                Dictionary<string, object> body = ReadBody(req);
+                SavegameInfo sg = Savegame.Read(AppEnv.GetString(body, "path"));
+                SendJson(ctx, 200, SavegameJson(sg));
+            }
+            else if (path == "/api/push/plan") SendJson(ctx, 200, PushPlanJson(req.QueryString["id"]));
+            else if (path == "/api/push/check")
+            {
+                if (!cfg.PushEnabled) throw new AppError("pushDisabled", null);
+                Dictionary<string, object> body = ReadBody(req);
+                StartPushCheck(AppEnv.GetString(body, "id"), AppEnv.GetString(body, "savegamePath"), GetInt(body, "targetSlot", 0));
+                SendJson(ctx, 200, JobJson());
+            }
+            else if (path == "/api/push/apply")
+            {
+                if (!cfg.PushEnabled) throw new AppError("pushDisabled", null);
+                Dictionary<string, object> body = ReadBody(req);
+                StartPushApply(
+                    AppEnv.GetString(body, "id"),
+                    AppEnv.GetBool(body, "uploadSavegame"),
+                    GetInt(body, "targetSlot", 0),
+                    AppEnv.GetBool(body, "stopIfRunning"),
+                    AppEnv.GetBool(body, "startAfter"));
+                SendJson(ctx, 200, JobJson());
+            }
+            else if (path == "/api/push/restore")
+            {
+                Dictionary<string, object> body = ReadBody(req);
+                StartPushRestore(AppEnv.GetString(body, "id"), AppEnv.GetString(body, "backupId"));
+                SendJson(ctx, 200, JobJson());
             }
             else if (path == "/api/check")
             {
@@ -283,7 +325,7 @@ internal sealed class SyncServer
             }
             else if (path == "/icon")
             {
-                string png = IconPath(req.QueryString["id"], req.QueryString["i"]);
+                string png = IconPath(req.QueryString["id"], req.QueryString["i"], req.QueryString["mode"]);
                 if (png != null) Send(ctx, 200, File.ReadAllBytes(png), "image/png");
                 else SendJson(ctx, 404, Obj("error", "noIcon"));
             }
@@ -315,6 +357,14 @@ internal sealed class SyncServer
                 Dictionary<string, object> body = ReadBody(req);
                 string l = AppEnv.GetString(body, "lang");
                 lock (Config.Sync) cfg.Language = (l == "de" || l == "en" || l == "fr") ? l : null;
+                cfg.Save();
+                SendJson(ctx, 200, State());
+            }
+            else if (path == "/api/settings/push")
+            {
+                Dictionary<string, object> body = ReadBody(req);
+                bool enabled = AppEnv.GetBool(body, "enabled");
+                lock (Config.Sync) cfg.PushEnabled = enabled;
                 cfg.Save();
                 SendJson(ctx, 200, State());
             }
@@ -374,7 +424,7 @@ internal sealed class SyncServer
             {
                 if (job != null && !job.Finished)
                 {
-                    if (job.Kind == "check" || job.Kind == "verify")
+                    if (job.Kind == "check" || job.Kind == "verify" || job.Kind == "pushcheck")
                     {
                         job.Cancel = true;
                         for (int w = 0; w < 20 && !job.Finished; w++) System.Threading.Thread.Sleep(50);
@@ -514,10 +564,12 @@ internal sealed class SyncServer
             d["UsageCount"] = uc;
             d["UsageTotal"] = ut;
             d["UsageExtra"] = ux;
+            d["LatestBackup"] = BackupJson(PushBackup.LatestForServer(s.Id));
             servers.Add(d);
         }
         Dictionary<string, object> r = new Dictionary<string, object>();
         r["lang"] = Lang();
+        r["pushEnabled"] = cfg.PushEnabled;
         r["gameRunning"] = AppEnv.GameRunning();
         r["library"] = cfg.Library;
         r["dataDir"] = AppEnv.DataDir;
@@ -574,6 +626,7 @@ internal sealed class SyncServer
         {
             s = cfg.Find(id);
             if (!AppEnv.SamePath(s.Target, tgt) || s.Url != baseUrl) plans.Remove(s.Id);
+            if (s.Url != baseUrl) pushPlans.Remove(s.Id);
         }
         lock (Config.Sync)
         {
@@ -791,18 +844,228 @@ internal sealed class SyncServer
     private void OpenFolder(string path)
     {
         string dir = AppEnv.NormalizeDir(path);
-        bool allowed = AppEnv.SamePath(dir, AppEnv.DataDir) || AppEnv.SamePath(dir, cfg.Library) || (cfg.Library != null && AppEnv.SamePath(dir, Sync.StoreDir(cfg.Library))) || cfg.Servers.Any(s => AppEnv.SamePath(dir, s.Target));
+        string backupsRoot = AppEnv.NormalizeDir(PushBackup.BackupsRoot);
+        bool allowed = AppEnv.SamePath(dir, AppEnv.DataDir) || AppEnv.SamePath(dir, cfg.Library) || (cfg.Library != null && AppEnv.SamePath(dir, Sync.StoreDir(cfg.Library))) || AppEnv.SamePath(dir, backupsRoot) || AppEnv.IsInside(dir, backupsRoot) || cfg.Servers.Any(s => AppEnv.SamePath(dir, s.Target));
         if (!allowed || !Directory.Exists(dir)) throw new AppError("folderMissing", path);
         FolderPicker.OpenFolderInFront(dir);
     }
 
-    private string IconPath(string id, string index)
+    private static int GetInt(Dictionary<string, object> d, string key, int fallback)
     {
-        Plan p;
-        lock (plans) if (id == null || !plans.TryGetValue(id, out p)) return null;
+        string s = AppEnv.GetString(d, key);
+        int v;
+        if (!string.IsNullOrEmpty(s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return v;
+        return fallback;
+    }
+
+    private void StartPushCheck(string id, string savegamePath, int targetSlot)
+    {
+        EnsureIdle();
+        ServerEntry s = cfg.Find(id);
+        Job j = new Job();
+        j.Kind = "pushcheck";
+        j.ServerId = id;
+        job = j;
+        Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                s.ApplyLogin();
+                PushPlan p = Sync.CheckPush(cfg, s, savegamePath, targetSlot, j);
+                lock (pushPlans) pushPlans[id] = p;
+            }
+            catch (Exception ex) { j.Fail(ex); AppEnv.Log("PushPruefen", s.Name + ": " + ex.Message); }
+            finally
+            {
+                try { cfg.Save(); } catch (Exception) { }
+                j.Finished = true;
+            }
+        }, TaskCreationOptions.LongRunning);
+    }
+
+    private static Dictionary<string, object> BackupJson(PushBackupInfo b)
+    {
+        if (b == null) return null;
+        Dictionary<string, object> d = new Dictionary<string, object>();
+        d["Id"] = b.Id;
+        d["Created"] = b.Created;
+        d["Dir"] = b.Dir;
+        d["TargetSlot"] = b.TargetSlot;
+        d["ReplacedCount"] = b.ReplacedMods != null ? b.ReplacedMods.Count : 0;
+        d["SlotWasOccupied"] = b.SlotWasOccupied;
+        d["Mutated"] = b.Mutated;
+        d["Completed"] = b.Completed;
+        d["Restored"] = b.Restored;
+        d["FailedStep"] = b.FailedStep;
+        d["FailureMessage"] = b.FailureMessage;
+        return d;
+    }
+
+    private void StartPushApply(string id, bool uploadSavegame, int targetSlot, bool stopIfRunning, bool startAfter)
+    {
+        EnsureIdle();
+        ServerEntry s = cfg.Find(id);
+        PushBackupInfo pending = PushBackup.PendingFailedForServer(id);
+        if (pending != null) throw new AppError("pendingRestoreRequired", pending.Id);
+        PushPlan p;
+        lock (pushPlans) if (!pushPlans.TryGetValue(id, out p)) throw new AppError("noPlan", null);
+        int slot = targetSlot >= 1 && targetSlot <= 20 ? targetSlot : p.TargetSlot;
+        Job j = new Job();
+        j.Kind = "pushapply";
+        j.ServerId = id;
+        job = j;
+        Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                s.ApplyLogin();
+                Sync.ApplyPush(cfg, s, p, uploadSavegame, slot, stopIfRunning, startAfter, j);
+                lock (plans) plans.Remove(id);
+                PushPlan fresh = Sync.CheckPush(cfg, s, p.Savegame.Path, slot, j);
+                lock (pushPlans) pushPlans[id] = fresh;
+            }
+            catch (Exception ex)
+            {
+                j.Fail(ex);
+                AppEnv.Log("Push", s.Name + ": " + ex.Message);
+            }
+            finally
+            {
+                try { cfg.Save(); } catch (Exception) { }
+                j.Finished = true;
+            }
+        }, TaskCreationOptions.LongRunning);
+    }
+
+    private void StartPushRestore(string id, string backupId)
+    {
+        EnsureIdle();
+        ServerEntry s = cfg.Find(id);
+        PushBackupInfo b = !string.IsNullOrEmpty(backupId) ? PushBackup.Load(backupId) : PushBackup.LatestForServer(id);
+        if (b == null || !string.Equals(b.ServerId, id, StringComparison.OrdinalIgnoreCase))
+            throw new AppError("backupMissing", backupId ?? "");
+        Job j = new Job();
+        j.Kind = "pushrestore";
+        j.ServerId = id;
+        job = j;
+        Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                s.ApplyLogin();
+                Sync.RestorePush(cfg, s, b, j);
+                lock (plans) plans.Remove(id);
+                lock (pushPlans) pushPlans.Remove(id);
+            }
+            catch (Exception ex)
+            {
+                j.Fail(ex);
+                AppEnv.Log("PushRestore", s.Name + ": " + ex.Message);
+            }
+            finally
+            {
+                try { cfg.Save(); } catch (Exception) { }
+                j.Finished = true;
+            }
+        }, TaskCreationOptions.LongRunning);
+    }
+
+    private static Dictionary<string, object> SavegameJson(SavegameInfo sg)
+    {
+        Dictionary<string, object> d = new Dictionary<string, object>();
+        d["Path"] = sg.Path;
+        d["FolderName"] = sg.FolderName;
+        d["SlotNumber"] = sg.SlotNumber;
+        d["Name"] = sg.Name;
+        d["MapId"] = sg.MapId;
+        d["MapTitle"] = sg.MapTitle;
+        d["MapModName"] = sg.MapModName;
+        d["SaveDate"] = sg.SaveDate;
+        d["TotalBytes"] = sg.TotalBytes;
+        d["FileCount"] = sg.FileCount;
+        d["SubfolderCount"] = sg.SubfolderCount;
+        d["ModCount"] = sg.Mods.Count;
+        d["DlcCount"] = sg.Mods.Count(m => m.IsDlc);
+        return d;
+    }
+
+    private Dictionary<string, object> PushPlanJson(string id)
+    {
+        ServerEntry s = cfg.Find(id);
+        PushPlan p;
+        lock (pushPlans) if (!pushPlans.TryGetValue(id, out p)) return Obj("none", true);
+        List<object> rows = new List<object>();
+        for (int i = 0; i < p.Rows.Count; i++)
+        {
+            PushRow r = p.Rows[i];
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            d["I"] = i;
+            d["ModName"] = r.ModName;
+            d["FileName"] = r.FileName;
+            d["Title"] = r.Title;
+            d["SaveVersion"] = r.SaveVersion;
+            d["LocalVersion"] = r.LocalVersion;
+            d["ServerVersion"] = r.ServerVersion;
+            d["LocalBytes"] = r.LocalBytes;
+            d["ServerBytes"] = r.ServerBytes;
+            d["Status"] = r.Status;
+            d["HasIcon"] = r.IconPath != null;
+            d["IsMap"] = r.IsMap;
+            d["IsDlc"] = r.IsDlc;
+            d["Required"] = r.Required;
+            d["ServerActive"] = r.ServerActive;
+            rows.Add(d);
+        }
+        List<object> slots = new List<object>();
+        if (p.ServerSlots != null)
+        {
+            foreach (ServerSlotInfo sl in p.ServerSlots)
+            {
+                Dictionary<string, object> sd = new Dictionary<string, object>();
+                sd["Slot"] = sl.Slot;
+                sd["Name"] = sl.Name;
+                sd["Map"] = sl.Map;
+                sd["Date"] = sl.Date;
+                sd["Occupied"] = sl.Occupied;
+                sd["Known"] = sl.Known;
+                sd["IsRunning"] = sl.IsRunning;
+                slots.Add(sd);
+            }
+        }
+        Dictionary<string, object> res = new Dictionary<string, object>();
+        res["ServerId"] = s.Id;
+        res["Savegame"] = SavegameJson(p.Savegame);
+        res["TargetSlot"] = p.TargetSlot;
+        res["ServerActiveSlot"] = p.ServerActiveSlot;
+        res["ServerOnline"] = p.ServerOnline;
+        res["CanManageMods"] = p.CanManageMods;
+        res["CanManageSavegames"] = p.CanManageSavegames;
+        res["CanControlServer"] = p.CanControlServer;
+        res["ServerSlots"] = slots;
+        res["UploadBytes"] = p.UploadBytes;
+        res["Created"] = p.Created.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+        res["LatestBackup"] = BackupJson(PushBackup.LatestForServer(s.Id));
+        res["Rows"] = rows;
+        return res;
+    }
+
+    private string IconPath(string id, string index, string mode)
+    {
+        string file = null;
         int i;
-        if (!int.TryParse(index, NumberStyles.Integer, CultureInfo.InvariantCulture, out i) || i < 0 || i >= p.Rows.Count) return null;
-        string file = p.Rows[i].IconPath;
+        if (id == null || !int.TryParse(index, NumberStyles.Integer, CultureInfo.InvariantCulture, out i) || i < 0) return null;
+        if (string.Equals(mode, "push", StringComparison.OrdinalIgnoreCase))
+        {
+            PushPlan pp;
+            lock (pushPlans) if (!pushPlans.TryGetValue(id, out pp) || i >= pp.Rows.Count) return null;
+            file = pp.Rows[i].IconPath;
+        }
+        else
+        {
+            Plan p;
+            lock (plans) if (!plans.TryGetValue(id, out p) || i >= p.Rows.Count) return null;
+            file = p.Rows[i].IconPath;
+        }
         if (file == null || !File.Exists(file)) return null;
         ZipInfo zi = Sync.ReadZip(file);
         return Icons.ModIconPng(file, false, zi.IconFilename);
