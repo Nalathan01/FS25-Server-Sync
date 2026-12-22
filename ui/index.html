@@ -1330,13 +1330,16 @@ async function pollJob() {
   if (state.st) { state.st.job = { Finished: false }; renderMain(); }
   let j = null;
   while (true) {
+    if (state.updating) { state.polling = false; return; }
     try { j = await api("/api/job"); } catch { j = null; }
+    if (state.updating) { state.polling = false; return; }
     if (!j) break;
     renderJob(j);
     if (j.Finished) break;
     await new Promise(r => setTimeout(r, 350));
   }
   state.polling = false;
+  if (state.updating) return;
   $("jobModal").classList.remove("show");
   $("overlay").classList.remove("show");
   const quiet = state.quietCheck;
@@ -1365,8 +1368,10 @@ $("updGo").onclick = async () => {
 };
 
 async function ping() {
+  if (state.updating) return null;
   try {
     const r = await api("/api/ping");
+    if (state.updating) return null;
     if (r.gameRunning !== state.gameRunning) {
       state.gameRunning = r.gameRunning;
       if (state.st && !state.polling) { state.st.gameRunning = r.gameRunning; renderMain(); }
@@ -1382,7 +1387,7 @@ async function ping() {
     }
     return r;
   } catch {
-    if (state.polling) return null;
+    if (state.polling || state.updating) return null;
     ping.failed = (ping.failed || 0) + 1;
     if (ping.failed >= 2) $("lost").classList.add("show");
     if (ping.failed >= 4 && !state.updating) window.close();
